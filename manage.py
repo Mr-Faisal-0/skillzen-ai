@@ -12,7 +12,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 from app import create_app, db
-from app.models import Admin, Company, StudentProfile
+from app.models import Admin, Company, StudentProfileExtended
 import json
 
 
@@ -155,7 +155,7 @@ class DatabaseManager:
         total_companies = Company.query.count()
         active_companies = Company.query.filter_by(is_active=True).count()
         vtu_approved = Company.query.filter_by(vtu_approved=True).count()
-        total_students = StudentProfile.query.count()
+        total_students = StudentProfileExtended.query.count()
         total_admins = Admin.query.count()
         
         print(f"Companies: {total_companies}")
@@ -297,8 +297,8 @@ class DatabaseManager:
         days = int(input("Delete profiles older than (days): ").strip())
         cutoff_date = datetime.utcnow() - timedelta(days=days)
         
-        old_profiles = StudentProfile.query.filter(
-            StudentProfile.created_at < cutoff_date
+        old_profiles = StudentProfileExtended.query.filter(
+            StudentProfileExtended.created_at < cutoff_date
         ).all()
         
         if not old_profiles:

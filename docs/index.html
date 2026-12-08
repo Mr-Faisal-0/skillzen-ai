@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="purple-dream">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkillZen AI v2.0 — VTU Internship Recommendation Platform</title>
+  <meta name="description" content="SkillZen AI interactive showcase: AI-powered VTU internship matcher, skill-gap analyzer, learning roadmaps, and application tracker.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root, [data-theme="purple-dream"] {
+      --bg-gradient: linear-gradient(135deg, #0f0c29 0%, #2b235a 50%, #1b173a 100%);
+      --accent: #a78bfa;
+      --accent-glow: rgba(167, 139, 250, 0.35);
+      --grad: linear-gradient(135deg, #667eea 0%, #9f7aea 100%);
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-2: rgba(255, 255, 255, 0.045);
+      --border: rgba(196, 181, 253, 0.22);
+      --text: #f9f7ff;
+      --muted: rgba(249, 247, 255, 0.72);
+    }
+    [data-theme="midnight-ocean"] {
+      --bg-gradient: linear-gradient(135deg, #06101c 0%, #0d243b 50%, #091829 100%);
+      --accent: #4fc3f7;
+      --accent-glow: rgba(79, 195, 247, 0.35);
+      --grad: linear-gradient(135deg, #1b6ca8 0%, #4fc3f7 100%);
+      --border: rgba(129, 212, 250, 0.24);
+    }
+    [data-theme="obsidian-rose"] {
+      --bg-gradient: linear-gradient(135deg, #140912 0%, #2a1120 48%, #1a0c1b 100%);
+      --accent: #e28fa0;
+      --accent-glow: rgba(226, 143, 160, 0.35);
+      --grad: linear-gradient(135deg, #b84463 0%, #e28fa0 100%);
+      --border: rgba(255, 217, 226, 0.22);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    body::after {
+      content: '';
+      position: fixed;
+      inset: -15%;
+      background:
+        radial-gradient(circle at 20% 25%, var(--accent-glow) 0%, transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(79, 172, 254, 0.2) 0%, transparent 45%);
+      z-index: -1;
+      pointer-events: none;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      from { transform: translate3d(0,0,0) scale(1); }
+      to { transform: translate3d(-1.5%, 1.5%, 0) scale(1.04); }
+    }
+    nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(12, 8, 24, 0.65);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1200px; margin: 0 auto; padding: 0.9rem 1.5rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1.2rem; color: var(--text); text-decoration: none; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; background: var(--grad);
+      display: grid; place-items: center; font-size: 1rem;
+    }
+    .theme-pills { display: flex; gap: 0.45rem; }
+    .theme-pill {
+      padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--glass); color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .theme-pill.active { background: var(--grad); border-color: transparent; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 3rem 1.5rem; }
+    .hero { text-align: center; margin-bottom: 3rem; }
+    .badge {
+      display: inline-block; padding: 0.4rem 0.95rem; border-radius: 999px;
+      background: var(--glass); border: 1px solid var(--border);
+      color: var(--accent); font-size: 0.85rem; font-weight: 600; margin-bottom: 1.25rem;
+    }
+    h1 { font-size: clamp(2.3rem, 5.5vw, 4rem); font-weight: 800; line-height: 1.1; margin-bottom: 1rem; }
+    .grad-text { background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { max-width: 720px; margin: 0 auto 2rem; color: var(--muted); font-size: 1.1rem; }
+    .actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      padding: 0.85rem 1.65rem; border-radius: 12px; font-weight: 600; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 0.5rem; border: none; cursor: pointer; font-size: 0.95rem;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 8px 26px var(--accent-glow); }
+    .btn-glass { background: var(--glass); color: var(--text); border: 1px solid var(--border); }
+    .card {
+      background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--border);
+      border-radius: 22px; padding: 1.85rem; margin-bottom: 1.5rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.25rem; margin: 2.5rem 0; }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1.25rem; }
+    .chip {
+      padding: 0.45rem 0.85rem; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--glass-2); color: var(--text); font-size: 0.85rem; cursor: pointer; user-select: none;
+      transition: all 0.2s ease;
+    }
+    .chip.selected { background: var(--grad); border-color: transparent; box-shadow: 0 4px 14px var(--accent-glow); }
+    .match-card {
+      background: var(--glass-2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 1.25rem; margin-top: 1rem; transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .match-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .tag { display: inline-block; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; margin: 0.2rem; }
+    .tag.ok { background: rgba(79,172,254,0.18); color: #70c1ff; border: 1px solid rgba(79,172,254,0.4); }
+    .tag.miss { background: rgba(245,87,108,0.16); color: #ff8596; border: 1px solid rgba(245,87,108,0.4); }
+    .note-box {
+      padding: 1rem 1.25rem; border-radius: 14px; border-left: 4px solid var(--accent);
+      background: var(--glass-2); font-size: 0.92rem; color: var(--muted);
+    }
+    footer { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 3rem; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-icon">🎯</span>
+        <span>SkillZen AI v2.0</span>
+      </a>
+      <div class="theme-pills">
+        <button class="theme-pill active" onclick="setTheme('purple-dream', this)">Purple Dream</button>
+        <button class="theme-pill" onclick="setTheme('midnight-ocean', this)">Midnight Ocean</button>
+        <button class="theme-pill" onclick="setTheme('obsidian-rose', this)">Obsidian Rose</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <div class="badge">Static GitHub Pages Preview • Full-Stack Flask App Ready for Render</div>
+      <h1>Your Skills. Your Career.<br><span class="grad-text">Matched by AI.</span></h1>
+      <p class="subtitle">
+        SkillZen AI recommends VTU-approved internships using hybrid TF-IDF semantic similarity, CGPA eligibility filtering, interactive gap analysis, learning roadmaps, and full application tracking.
+      </p>
+      <div class="actions">
+        <a href="#live-demo" class="btn btn-primary">Try Interactive Browser Matcher</a>
+        <a href="https://render.com/deploy?repo=https://github.com/Mr-Faisal-0/skillzen-ai" target="_blank" rel="noopener noreferrer" class="btn btn-glass">Deploy Full Flask App on Render</a>
+        <a href="https://github.com/Mr-Faisal-0/skillzen-ai" target="_blank" rel="noopener noreferrer" class="btn btn-glass">View Source on GitHub</a>
+      </div>
+    </section>
+
+    <div class="note-box">
+      <strong>About this GitHub Pages site:</strong> GitHub Pages hosts static HTML/CSS/JS, so this page runs a <strong>client-side browser preview</strong> of the SkillZen AI matching engine. For student authentication, PDF resume skill extraction, database persistence, and the admin console, deploy the Flask backend via the repository's <code>render.yaml</code> blueprint or run <code>python run.py</code> locally.
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Hybrid Semantic AI</h3>
+        <p style="color:var(--muted); margin-top:0.5rem;">Normalizes skill aliases (<code>ReactJS</code> → <code>React</code>, <code>cpp</code> → <code>C++</code>) and scores candidates via TF-IDF cosine similarity + weighted CGPA &amp; skills.</p>
+      </div>
+      <div class="card">
+        <h3>Student Portal &amp; Resume Scan</h3>
+        <p style="color:var(--muted); margin-top:0.5rem;">Authenticated VTU student accounts (USN/Email), profile completeness tracking, avatar uploads, and automatic PDF resume skill extraction.</p>
+      </div>
+      <div class="card">
+        <h3>Roadmaps &amp; Tracker</h3>
+        <p style="color:var(--muted); margin-top:0.5rem;">Interactive learning path step checkboxes synced with student profiles, plus end-to-end application pipeline management.</p>
+      </div>
+    </div>
+
+    <!-- Interactive Browser Preview -->
+    <section id="live-demo" class="card">
+      <h2 style="margin-bottom:0.4rem;">Interactive Browser Preview</h2>
+      <p style="color:var(--muted); margin-bottom:1.5rem;">Adjust your CGPA and click skills below to preview real-time matching against sample VTU companies:</p>
+
+      <div style="margin-bottom:1.25rem;">
+        <label style="font-weight:600;">CGPA: <span id="demo-cgpa-val" style="color:var(--accent);">8.0</span></label>
+        <input type="range" id="demo-cgpa" min="5" max="10" step="0.1" value="8.0" style="width:100%; margin-top:0.5rem; accent-color: var(--accent);">
+      </div>
+
+      <div>
+        <strong>Select Your Skills &amp; Languages:</strong>
+        <div class="chip-group" id="demo-skills"></div>
+      </div>
+
+      <div id="demo-results"></div>
+    </section>
+  </main>
+
+  <footer>
+    &copy; 2026 SkillZen AI v2.0 • Built for VTU Students • <a href="https://github.com/Mr-Faisal-0/skillzen-ai" style="color:var(--accent);">GitHub Repository</a>
+  </footer>
+
+  <script>
+    const COMPANIES = [
+      { name: 'Infosys Limited', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '15,000 - 20,000', tech: ['Java', 'Python', 'SQL', 'Spring Boot'], lang: ['Java', 'Python', 'SQL'] },
+      { name: 'TCS', location: 'Bangalore, Karnataka', minCgpa: 6.0, stipend: '10,000 - 15,000', tech: ['Java', 'C', 'Python'], lang: ['Java', 'C', 'Python'] },
+      { name: 'Wipro', location: 'Bangalore, Karnataka', minCgpa: 6.5, stipend: '12,000 - 18,000', tech: ['C++', 'Java', 'MySQL'], lang: ['C++', 'Java'] },
+      { name: 'Accenture', location: 'Bangalore, Karnataka', minCgpa: 7.5, stipend: '20,000 - 25,000', tech: ['Python', 'Machine Learning', 'Azure'], lang: ['Python', 'R'] },
+      { name: 'Amazon', location: 'Bangalore, Karnataka', minCgpa: 8.0, stipend: '50,000 - 70,000', tech: ['Java', 'Python', 'AWS', 'System Design'], lang: ['Java', 'Python', 'C++'] }
+    ];
+    const ALL_SKILLS = ['Python', 'Java', 'C++', 'SQL', 'Spring Boot', 'React', 'AWS', 'Azure', 'Machine Learning', 'System Design', 'Docker'];
+    const selected = new Set(['Python', 'Java', 'SQL']);
+
+    function setTheme(name, btn) {
+      document.documentElement.setAttribute('data-theme', name);
+      document.querySelectorAll('.theme-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function renderSkills() {
+      const container = document.getElementById('demo-skills');
+      container.innerHTML = ALL_SKILLS.map(s => `
+        <span class="chip ${selected.has(s) ? 'selected' : ''}" onclick="toggleSkill('${s}')">${s}</span>
+      `).join('');
+    }
+
+    function toggleSkill(skill) {
+      if (selected.has(skill)) selected.delete(skill); else selected.add(skill);
+      renderSkills();
+      renderMatches();
+    }
+
+    function renderMatches() {
+      const cgpa = parseFloat(document.getElementById('demo-cgpa').value);
+      document.getElementById('demo-cgpa-val').textContent = cgpa.toFixed(1);
+
+      const results = COMPANIES.map(c => {
+        const eligible = cgpa >= c.minCgpa;
+        const matchedTech = c.tech.filter(s => selected.has(s));
+        const missingTech = c.tech.filter(s => !selected.has(s));
+        const matchedLang = c.lang.filter(l => selected.has(l));
+        const techScore = (matchedTech.length / c.tech.length) * 100;
+        const langScore = (matchedLang.length / c.lang.length) * 100;
+        const cgpaScore = (cgpa / 10) * 100;
+        const total = cgpaScore * 0.30 + techScore * 0.45 + langScore * 0.25;
+        return { ...c, eligible, matchedTech, missingTech, total };
+      }).sort((a, b) => (b.eligible - a.eligible) || (b.total - a.total));
+
+      document.getElementById('demo-results').innerHTML = results.map(r => `
+        <div class="match-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div>
+              <strong>${r.name}</strong>
+              <span class="tag ${r.eligible ? 'ok' : 'miss'}">${r.eligible ? '✓ VTU Eligible' : 'Min CGPA ' + r.minCgpa}</span>
+              <div style="font-size:0.85rem; color:var(--muted);">${r.location} • ₹${r.stipend}/mo</div>
+            </div>
+            <div style="font-size:1.5rem; font-weight:800; color:var(--accent);">${r.total.toFixed(1)}%</div>
+          </div>
+          <div style="margin-top:0.65rem;">
+            ${r.matchedTech.map(s => `<span class="tag ok">✓ ${s}</span>`).join('')}
+            ${r.missingTech.map(s => `<span class="tag miss">✗ Learn ${s}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('demo-cgpa').addEventListener('input', renderMatches);
+    renderSkills();
+    renderMatches();
+  </script>
+</body>
+</html>

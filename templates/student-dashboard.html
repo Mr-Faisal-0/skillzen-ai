@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - SkillZen AI{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<style>
+  .sd-banner {
+    background: var(--gradient-primary);
+    border-radius: 24px;
+    padding: 2.25rem;
+    color: #ffffff;
+    margin-bottom: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.28);
+  }
+  .sd-banner h1 { color: #ffffff; margin-bottom: 0.35rem; font-size: clamp(1.7rem, 3vw, 2.3rem); }
+  .sd-banner p { color: rgba(255, 255, 255, 0.9); margin: 0; }
+
+  .sd-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 1.75rem;
+    align-items: start;
+  }
+
+  .sd-panel {
+    background: var(--glass-bg-primary);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    padding: 1.65rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .sd-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--glass-border);
+  }
+
+  .sd-match-card {
+    padding: 1.15rem;
+    background: var(--glass-bg-secondary);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    margin-bottom: 1rem;
+    transition: transform 0.22s ease, border-color 0.22s ease;
+  }
+
+  .sd-match-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-color);
+  }
+
+  @media (max-width: 1024px) {
+    .sd-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container" id="student-dashboard-root">
+  <div class="sd-banner fade-in" id="sd-banner">
+    <div>
+      <h1>Student Dashboard</h1>
+      <p>Loading your personalized internship matches, applications, and roadmap...</p>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="sd-kpis">
+    <div class="kpi-card"><div class="skeleton" style="height: 110px;"></div></div>
+    <div class="kpi-card"><div class="skeleton" style="height: 110px;"></div></div>
+    <div class="kpi-card"><div class="skeleton" style="height: 110px;"></div></div>
+    <div class="kpi-card"><div class="skeleton" style="height: 110px;"></div></div>
+  </div>
+
+  <div class="sd-grid">
+    <div>
+      <div class="sd-panel">
+        <div class="sd-panel-header">
+          <h2 style="margin: 0; font-size: 1.3rem;"><i class="fas fa-robot" style="color: var(--accent-color);"></i> Top AI Matches For You</h2>
+          <a href="/student" class="btn btn-glass btn-sm">Explore All</a>
+        </div>
+        <div id="sd-matches-list">
+          <div class="skeleton" style="height: 120px; margin-bottom: 1rem;"></div>
+          <div class="skeleton" style="height: 120px;"></div>
+        </div>
+      </div>
+
+      <div class="sd-panel">
+        <div class="sd-panel-header">
+          <h2 style="margin: 0; font-size: 1.3rem;"><i class="fas fa-route" style="color: var(--accent-color);"></i> Recommended Skill Roadmaps</h2>
+          <a href="/learning-paths" class="btn btn-glass btn-sm">All Roadmaps</a>
+        </div>
+        <div id="sd-paths-list"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sd-panel">
+        <div class="sd-panel-header">
+          <h2 style="margin: 0; font-size: 1.3rem;"><i class="fas fa-chart-pie" style="color: var(--accent-color);"></i> Application Pipeline</h2>
+          <a href="/applications" class="btn btn-glass btn-sm">Manage</a>
+        </div>
+        <div style="height: 230px; position: relative; margin-bottom: 1.25rem;" id="sd-chart-wrap">
+          <canvas id="sd-status-chart"></canvas>
+        </div>
+        <div id="sd-apps-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/student-dashboard.js') }}"></script>
+{% endblock %}

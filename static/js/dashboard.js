@@ -1,294 +1,289 @@
 /**
- * SkillZen AI v2.0 - Dashboard Controller
- * Manages analytics dashboard
+ * SkillZen AI v2.0 - Analytics Dashboard Controller
  */
 
 class DashboardController {
   constructor() {
     this.stats = null;
-    this.timeRange = 30; // days
+    this.timeRange = 30;
     this.init();
   }
 
   async init() {
-    console.log('🎯 Dashboard initialized');
-    
-    await this.loadPlatformStats();
-    await this.loadSkillTrends();
-    await this.loadTimelineData();
-    
+    await Promise.all([
+      this.loadPlatformStats(),
+      this.loadSkillTrends(),
+      this.loadSkillGapMarket(),
+      this.loadTimelineData(),
+    ]);
     this.setupEventListeners();
-  }
-
-  /**
-   * Load platform statistics
-   */
-  async loadPlatformStats() {
-    try {
-      const response = await fetch('/analytics/platform-stats');
-      const data = await response.json();
-      
-      this.stats = data;
-      this.renderKPICards(data);
-      
-    } catch (error) {
-      console.error('Error loading platform stats:', error);
-      this.showError('Failed to load platform statistics');
-    }
-  }
-
-  /**
-   * Render KPI cards
-   */
-  renderKPICards(stats) {
-    const kpiData = [
-      {
-        icon: 'fas fa-users',
-        value: stats.total_students || 0,
-        label: 'Total Students',
-        change: '+12%',
-        changeType: 'positive'
-      },
-      {
-        icon: 'fas fa-building',
-        value: stats.total_companies || 0,
-        label: 'Active Companies',
-        change: '+5%',
-        changeType: 'positive'
-      },
-      {
-        icon: 'fas fa-file-alt',
-        value: stats.total_applications || 0,
-        label: 'Applications',
-        change: '+18%',
-        changeType: 'positive'
-      },
-      {
-        icon: 'fas fa-check-circle',
-        value: stats.successful_placements || 0,
-        label: 'Placements',
-        change: `${stats.success_rate || 0}%`,
-        changeType: 'positive'
-      },
-      {
-        icon: 'fas fa-chart-line',
-        value: `${stats.avg_match_score || 0}%`,
-        label: 'Avg Match Score',
-        change: '+3%',
-        changeType: 'positive'
-      },
-      {
-        icon: 'fas fa-user-check',
-        value: `${stats.avg_profile_completeness || 0}%`,
-        label: 'Profile Completeness',
-        change: '+8%',
-        changeType: 'positive'
-      }
-    ];
-
-    const container = document.getElementById('kpi-container');
-    if (!container) return;
-
-    container.innerHTML = kpiData.map(kpi => `
-      <div class="kpi-card dashboard-animate">
-        <div class="kpi-header">
-          <div class="kpi-icon">
-            <i class="${kpi.icon}"></i>
-          </div>
-          <div class="kpi-change ${kpi.changeType}">
-            <i class="fas fa-arrow-up"></i>
-            ${kpi.change}
-          </div>
-        </div>
-        <div class="kpi-body">
-          <div class="kpi-value">${kpi.value}</div>
-          <div class="kpi-label">${kpi.label}</div>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  /**
-   * Load skill trends
-   */
-  async loadSkillTrends() {
-    try {
-      const response = await fetch('/analytics/trending-skills');
-      const data = await response.json();
-      
-      this.renderSkillTrends(data.skills || []);
-      this.renderTopSkillsChart(data.skills || []);
-      
-    } catch (error) {
-      console.error('Error loading skill trends:', error);
-    }
-  }
-
-  /**
-   * Render skill trends
-   */
-  renderSkillTrends(skills) {
-    const container = document.getElementById('skill-trends-container');
-    if (!container) return;
-
-    container.innerHTML = skills.slice(0, 12).map(skill => `
-      <div class="trend-item stagger-item">
-        <div class="trend-header">
-          <div class="trend-name">${skill.name}</div>
-          <span class="trend-badge ${skill.status}">${skill.status}</span>
-        </div>
-        <div class="trend-stats">
-          <div class="trend-stat">
-            <div class="trend-stat-value">${skill.demand}</div>
-            <div class="trend-stat-label">Demand</div>
-          </div>
-          <div class="trend-stat">
-            <div class="trend-stat-value">${skill.students || 0}</div>
-            <div class="trend-stat-label">Students</div>
-          </div>
-        </div>
-        <div class="trend-growth ${skill.growth >= 0 ? 'positive' : 'negative'}">
-          <i class="fas fa-arrow-${skill.growth >= 0 ? 'up' : 'down'}"></i>
-          ${Math.abs(skill.growth).toFixed(1)}%
-        </div>
-      </div>
-    `).join('');
-  }
-
-  /**
-   * Render top skills chart
-   */
-  renderTopSkillsChart(skills) {
-    const topSkills = skills.slice(0, 10);
-    
-    const data = {
-      labels: topSkills.map(s => s.name),
-      datasets: [{
-        label: 'Demand Count',
-        data: topSkills.map(s => s.demand),
-        backgroundColor: window.chartManager.generateColorPalette(topSkills.length),
-        borderWidth: 0,
-        borderRadius: 8
-      }]
-    };
-
-    window.chartManager.createBarChart('top-skills-chart', data);
-  }
-
-  /**
-   * Load timeline data
-   */
-  async loadTimelineData() {
-    try {
-      const response = await fetch(`/analytics/timeline?days=${this.timeRange}`);
-      const data = await response.json();
-      
-      this.renderTimelineChart(data.timeline || []);
-      
-    } catch (error) {
-      console.error('Error loading timeline data:', error);
-    }
-  }
-
-  /**
-   * Render timeline chart
-   */
-  renderTimelineChart(timeline) {
-    if (!timeline || timeline.length === 0) return;
-
-    const labels = timeline.map(t => new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-    
-    const data = {
-      labels: labels,
-      datasets: [
-        {
-          label: 'Students',
-          data: timeline.map(t => t.students),
-          borderColor: '#732C3F',
-          backgroundColor: 'rgba(115, 44, 63, 0.1)',
-          fill: true,
-          tension: 0.4
-        },
-        {
-          label: 'Applications',
-          data: timeline.map(t => t.applications),
-          borderColor: '#C57C8A',
-          backgroundColor: 'rgba(197, 124, 138, 0.1)',
-          fill: true,
-          tension: 0.4
-        },
-        {
-          label: 'Placements',
-          data: timeline.map(t => t.placements),
-          borderColor: '#4CAF50',
-          backgroundColor: 'rgba(76, 175, 80, 0.1)',
-          fill: true,
-          tension: 0.4
-        }
-      ]
-    };
-
-    window.chartManager.createLineChart('timeline-chart', data);
-  }
-
-  /**
-   * Setup event listeners
-   */
-  setupEventListeners() {
-    // Time range filters
-    document.querySelectorAll('.chart-filter-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const range = e.target.dataset.range;
-        this.changeTimeRange(parseInt(range));
-        
-        // Update active state
-        document.querySelectorAll('.chart-filter-btn').forEach(b => b.classList.remove('active'));
-        e.target.classList.add('active');
-      });
+    window.addEventListener('skillzen:themechange', () => {
+      this.loadTimelineData();
+      this.loadSkillGapMarket();
     });
   }
 
-  /**
-   * Change time range
-   */
-  async changeTimeRange(days) {
-    this.timeRange = days;
-    await this.loadTimelineData();
+  async loadPlatformStats() {
+    try {
+      const data = await window.api.getPlatformStats();
+      this.stats = data;
+      this.renderKPICards(data);
+    } catch (error) {
+      window.SkillZenUI.toast('Failed to load platform statistics', 'error');
+    }
   }
 
-  /**
-   * Show error message
-   */
-  showError(message) {
-    const notification = document.createElement('div');
-    notification.className = 'notification notification-error';
-    notification.textContent = message;
-    notification.style.cssText = `
-      position: fixed;
-      top: 2rem;
-      right: 2rem;
-      background: var(--glass-bg);
-      border: 1px solid #F44336;
-      border-radius: 12px;
-      padding: 1rem 2rem;
-      z-index: 10000;
+  _formatDelta(val, suffix = '%') {
+    const num = Number(val || 0);
+    const sign = num > 0 ? '+' : '';
+    return {
+      text: `${sign}${num}${suffix}`,
+      type: num > 0 ? 'positive' : num < 0 ? 'negative' : 'neutral',
+      icon: num > 0 ? 'fa-arrow-up' : num < 0 ? 'fa-arrow-down' : 'fa-minus',
+    };
+  }
+
+  renderKPICards(stats) {
+    const container = document.getElementById('kpi-container');
+    if (!container) return;
+    const deltas = stats.deltas || {};
+
+    const kpiData = [
+      {
+        icon: 'fas fa-users',
+        raw: stats.total_students || 0,
+        suffix: '',
+        decimals: 0,
+        label: 'Registered Students',
+        delta: this._formatDelta(deltas.students),
+      },
+      {
+        icon: 'fas fa-building',
+        raw: stats.total_companies || 0,
+        suffix: '',
+        decimals: 0,
+        label: 'Active VTU Companies',
+        delta: this._formatDelta(deltas.companies),
+      },
+      {
+        icon: 'fas fa-file-alt',
+        raw: stats.total_applications || 0,
+        suffix: '',
+        decimals: 0,
+        label: 'Tracked Applications',
+        delta: this._formatDelta(deltas.applications),
+      },
+      {
+        icon: 'fas fa-check-circle',
+        raw: stats.successful_placements || 0,
+        suffix: '',
+        decimals: 0,
+        label: 'Accepted Placements',
+        delta: { text: `${stats.success_rate || 0}% rate`, type: 'positive', icon: 'fa-award' },
+      },
+      {
+        icon: 'fas fa-chart-line',
+        raw: stats.avg_match_score || 0,
+        suffix: '%',
+        decimals: 1,
+        label: 'Avg Match Score',
+        delta: this._formatDelta(deltas.match_score, ' pts'),
+      },
+      {
+        icon: 'fas fa-user-check',
+        raw: stats.avg_profile_completeness || 0,
+        suffix: '%',
+        decimals: 1,
+        label: 'Profile Completeness',
+        delta: this._formatDelta(deltas.completeness, ' pts'),
+      },
+    ];
+
+    container.innerHTML = kpiData
+      .map(
+        (kpi, idx) => `
+      <div class="kpi-card dashboard-animate">
+        <div class="kpi-header">
+          <div class="kpi-icon"><i class="${kpi.icon}"></i></div>
+          <div class="kpi-change ${kpi.delta.type}">
+            <i class="fas ${kpi.delta.icon}"></i>
+            ${kpi.delta.text}
+          </div>
+        </div>
+        <div class="kpi-body">
+          <div class="kpi-value" id="kpi-val-${idx}">0</div>
+          <div class="kpi-label">${kpi.label}</div>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+
+    kpiData.forEach((kpi, idx) => {
+      window.SkillZenUI.animateValue(
+        document.getElementById(`kpi-val-${idx}`),
+        kpi.raw,
+        kpi.suffix,
+        kpi.decimals
+      );
+    });
+  }
+
+  async loadSkillTrends() {
+    try {
+      const data = await window.api.getTrendingSkills();
+      this.renderSkillTrends(data.skills || []);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  async loadSkillGapMarket() {
+    try {
+      const data = await window.api.getSkillGapSummary();
+      this.renderDemandSupplyChart(data.skills || []);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  renderSkillTrends(skills) {
+    const container = document.getElementById('skill-trends-container');
+    if (!container) return;
+    const { escapeHtml } = window.SkillZenUI;
+
+    if (!skills.length) {
+      container.innerHTML = '<p style="color: var(--text-muted);">No skill trends available yet.</p>';
+      return;
+    }
+
+    container.innerHTML = skills
+      .slice(0, 12)
+      .map((skill) => {
+        const growth = Number(skill.growth_rate ?? skill.growth ?? 0);
+        const status = skill.trend_status || skill.status || 'stable';
+        return `
+      <a href="/learning-paths?skill=${encodeURIComponent(skill.name)}" class="trend-item stagger-item" style="text-decoration: none; display: block;">
+        <div class="trend-header">
+          <div class="trend-name">${escapeHtml(skill.name)}</div>
+          <span class="trend-badge ${escapeHtml(status)}">${escapeHtml(status)}</span>
+        </div>
+        <div class="trend-stats">
+          <div class="trend-stat">
+            <div class="trend-stat-value">${skill.demand_count ?? skill.demand ?? 0}</div>
+            <div class="trend-stat-label">Demand</div>
+          </div>
+          <div class="trend-stat">
+            <div class="trend-stat-value">${skill.student_count ?? skill.students ?? 0}</div>
+            <div class="trend-stat-label">Students</div>
+          </div>
+        </div>
+        <div class="trend-growth ${growth >= 0 ? 'positive' : 'negative'}">
+          <i class="fas fa-arrow-${growth >= 0 ? 'up' : 'down'}"></i>
+          ${Math.abs(growth).toFixed(1)}%
+        </div>
+      </a>
     `;
-    
-    document.body.appendChild(notification);
-    
-    setTimeout(() => notification.remove(), 3000);
+      })
+      .join('');
+  }
+
+  renderDemandSupplyChart(skills) {
+    if (!skills.length || !window.chartManager) return;
+    const top = skills.slice(0, 8);
+    window.chartManager.createBarChart('top-skills-chart', {
+      labels: top.map((s) => s.name),
+      datasets: [
+        {
+          label: 'Company Demand',
+          data: top.map((s) => s.demand),
+          backgroundColor: '#a78bfa',
+          borderRadius: 8,
+        },
+        {
+          label: 'Student Supply',
+          data: top.map((s) => s.supply),
+          backgroundColor: '#4facfe',
+          borderRadius: 8,
+        },
+      ],
+    });
+  }
+
+  async loadTimelineData() {
+    try {
+      const data = await window.api.getTimeline(this.timeRange);
+      this.renderTimelineChart(data.timeline || []);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  renderTimelineChart(timeline) {
+    if (!timeline.length || !window.chartManager) return;
+    const labels = timeline.map((t) =>
+      new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    );
+    window.chartManager.createLineChart('timeline-chart', {
+      labels,
+      datasets: [
+        {
+          label: 'Students',
+          data: timeline.map((t) => t.students),
+          borderColor: '#a78bfa',
+          backgroundColor: 'rgba(167, 139, 250, 0.14)',
+          fill: true,
+          tension: 0.35,
+        },
+        {
+          label: 'Applications',
+          data: timeline.map((t) => t.applications),
+          borderColor: '#4facfe',
+          backgroundColor: 'rgba(79, 172, 254, 0.14)',
+          fill: true,
+          tension: 0.35,
+        },
+        {
+          label: 'Placements',
+          data: timeline.map((t) => t.placements),
+          borderColor: '#34d399',
+          backgroundColor: 'rgba(52, 211, 153, 0.14)',
+          fill: true,
+          tension: 0.35,
+        },
+      ],
+    });
+  }
+
+  setupEventListeners() {
+    const select = document.getElementById('time-range-select');
+    document.querySelectorAll('.chart-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const days = parseInt(e.currentTarget.dataset.range, 10);
+        this.changeTimeRange(days);
+        if (select) select.value = String(days);
+      });
+    });
+
+    if (select) {
+      select.addEventListener('change', (e) => {
+        const days = parseInt(e.target.value, 10);
+        this.changeTimeRange(days);
+      });
+    }
+  }
+
+  async changeTimeRange(days) {
+    this.timeRange = days;
+    document.querySelectorAll('.chart-filter-btn').forEach((b) => {
+      b.classList.toggle('active', parseInt(b.dataset.range, 10) === days);
+    });
+    await this.loadTimelineData();
   }
 }
 
-// Initialize dashboard when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    if (document.getElementById('kpi-container')) {
-      window.dashboardController = new DashboardController();
-    }
-  });
-} else {
+document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('kpi-container')) {
     window.dashboardController = new DashboardController();
   }
-}
+});

@@ -1,6 +1,7 @@
 /**
- * SkillZen AI - Main Application Logic
- * FIXED VERSION - Recommendations working
+ * SkillZen AI v2.0 - Student Recommendation Wizard
+ * Features profile autofill, searchable skills, live filtering, radar breakdown,
+ * What-If skill simulator, learning path deep links, and one-click application tracking.
  */
 
 class SkillZenApp {
@@ -8,471 +9,678 @@ class SkillZenApp {
     this.currentStep = 1;
     this.totalSteps = 4;
     this.studentData = {
-      cgpa: 7.0,
-      sgpa: 7.0,
+      cgpa: 7.5,
+      sgpa: 7.5,
       technical_skills: [],
       non_technical_skills: [],
-      programming_languages: []
+      programming_languages: [],
     };
     this.allSkills = null;
-    this.recommendations = null;
-    
+    this.recommendations = [];
+    this.appliedCompanyIds = new Set();
+    this.currentStudent = null;
+    this.filters = {
+      eligible_only: false,
+      search: '',
+      location: '',
+      min_stipend: '',
+      sort_by: 'match',
+    };
+    this.languageFilter = '';
+    this.skillFilter = '';
+
     this.init();
   }
 
   async init() {
-    console.log('🚀 SkillZen AI Initialized');
-    
-    // Load all available skills
-    await this.loadSkills();
-    
-    // Setup event listeners
+    await Promise.all([this.loadSkills(), this.loadCurrentStudent()]);
     this.setupEventListeners();
-    
-    // Initialize first step
     this.showStep(1);
   }
 
-  /**
-   * Load all skills from API
-   */
   async loadSkills() {
     try {
       this.allSkills = await window.api.getAllSkills();
-      console.log('✅ Skills loaded:', this.allSkills);
     } catch (error) {
-      console.error('❌ Failed to load skills:', error);
-      this.showNotification('Failed to load skills. Please refresh the page.', 'error');
+      window.SkillZenUI.toast('Failed to load skills catalog. Please refresh.', 'error');
     }
   }
 
-  /**
-   * Setup all event listeners
-   */
+  async loadCurrentStudent() {
+    try {
+      const res = await window.api.getStudentMe();
+      if (res.authenticated && res.student) {
+        this.currentStudent = res.student;
+        this.renderProfileBanner();
+      }
+    } catch (_) {
+      // Anonymous browsing is supported
+    }
+  }
+
+  renderProfileBanner() {
+    const banner = document.getElementById('profile-autofill-banner');
+    if (!banner || !this.currentStudent) return;
+    const { escapeHtml } = window.SkillZenUI;
+    banner.classList.remove('hidden');
+    banner.innerHTML = `
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <strong style="color: var(--text-primary);">Signed in as ${escapeHtml(this.currentStudent.full_name || this.currentStudent.email)}</strong>
+          <div style="font-size: 0.88rem; color: var(--text-secondary);">
+            CGPA ${Number(this.currentStudent.cgpa || 0).toFixed(2)} • ${(this.currentStudent.technical_skills || []).length} technical skills on profile
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="autofill-profile-btn">
+          <i class="fas fa-magic"></i> Load From My Profile
+        </button>
+      </div>
+    `;
+
+    document.getElementById('autofill-profile-btn')?.addEventListener('click', () => {
+      this.applyProfileData(this.currentStudent);
+    });
+  }
+
+  applyProfileData(student) {
+    this.studentData = {
+      cgpa: Number(student.cgpa || 7.5),
+      sgpa: Number(student.sgpa || student.cgpa || 7.5),
+      technical_skills: [...(student.technical_skills || [])],
+      non_technical_skills: [...(student.non_technical_skills || [])],
+      programming_languages: [...(student.programming_languages || [])],
+    };
+
+    const cgpaSlider = document.getElementById('cgpa-slider');
+    const sgpaSlider = document.getElementById('sgpa-slider');
+    const cgpaVal = document.getElementById('cgpa-value');
+    const sgpaVal = document.getElementById('sgpa-value');
+    if (cgpaSlider && cgpaVal) {
+      cgpaSlider.value = this.studentData.cgpa;
+      cgpaVal.textContent = this.studentData.cgpa.toFixed(1);
+    }
+    if (sgpaSlider && sgpaVal) {
+      sgpaSlider.value = this.studentData.sgpa;
+      sgpaVal.textContent = this.studentData.sgpa.toFixed(1);
+    }
+
+    if (this.currentStep === 2) this.renderLanguages();
+    if (this.currentStep === 3) this.renderSkills();
+    window.SkillZenUI.toast('Profile skills and CGPA loaded!', 'success');
+  }
+
   setupEventListeners() {
-    // CGPA slider
     const cgpaSlider = document.getElementById('cgpa-slider');
     const cgpaValue = document.getElementById('cgpa-value');
     if (cgpaSlider && cgpaValue) {
       cgpaSlider.addEventListener('input', (e) => {
-        const value = parseFloat(e.target.value);
-        cgpaValue.textContent = value.toFixed(1);
-        this.studentData.cgpa = value;
+        const val = parseFloat(e.target.value);
+        cgpaValue.textContent = val.toFixed(1);
+        this.studentData.cgpa = val;
       });
     }
 
-    // SGPA slider
     const sgpaSlider = document.getElementById('sgpa-slider');
     const sgpaValue = document.getElementById('sgpa-value');
     if (sgpaSlider && sgpaValue) {
       sgpaSlider.addEventListener('input', (e) => {
-        const value = parseFloat(e.target.value);
-        sgpaValue.textContent = value.toFixed(1);
-        this.studentData.sgpa = value;
+        const val = parseFloat(e.target.value);
+        sgpaValue.textContent = val.toFixed(1);
+        this.studentData.sgpa = val;
       });
     }
 
-    // Next/Previous buttons
-    document.querySelectorAll('[data-action="next"]').forEach(btn => {
+    document.querySelectorAll('[data-action="next"]').forEach((btn) => {
       btn.addEventListener('click', () => this.nextStep());
     });
-
-    document.querySelectorAll('[data-action="prev"]').forEach(btn => {
+    document.querySelectorAll('[data-action="prev"]').forEach((btn) => {
       btn.addEventListener('click', () => this.prevStep());
     });
-
-    // Submit button
-    const submitBtn = document.querySelector('[data-action="submit"]');
-    if (submitBtn) {
-      submitBtn.addEventListener('click', () => this.submitForm());
-    }
-
-    // Restart button
-    document.querySelectorAll('[data-action="restart"]').forEach(btn => {
+    document.querySelector('[data-action="submit"]')?.addEventListener('click', () => this.submitForm());
+    document.querySelectorAll('[data-action="restart"]').forEach((btn) => {
       btn.addEventListener('click', () => this.restart());
+    });
+
+    document.getElementById('lang-search-input')?.addEventListener('input', (e) => {
+      this.languageFilter = e.target.value.trim().toLowerCase();
+      this.renderLanguages();
+    });
+
+    document.getElementById('skill-search-input')?.addEventListener('input', (e) => {
+      this.skillFilter = e.target.value.trim().toLowerCase();
+      this.renderSkills();
     });
   }
 
-  /**
-   * Show specific step
-   */
   showStep(stepNumber) {
-    // Hide all steps
-    document.querySelectorAll('.form-step').forEach(step => {
-      step.classList.add('hidden');
-    });
-
-    // Show current step
+    document.querySelectorAll('.form-step').forEach((step) => step.classList.add('hidden'));
     const currentStepEl = document.querySelector(`[data-step="${stepNumber}"]`);
     if (currentStepEl) {
       currentStepEl.classList.remove('hidden');
       currentStepEl.classList.add('fade-in');
     }
 
-    // Update progress bar
     this.updateProgressBar(stepNumber);
-
-    // Render step content if needed
-    if (stepNumber === 2) {
-      this.renderLanguages();
-    } else if (stepNumber === 3) {
-      this.renderSkills();
-    }
-
+    if (stepNumber === 2) this.renderLanguages();
+    if (stepNumber === 3) this.renderSkills();
     this.currentStep = stepNumber;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /**
-   * Update progress bar
-   */
   updateProgressBar(step) {
     document.querySelectorAll('.progress-step').forEach((el, index) => {
-      const stepNum = index + 1;
+      const num = index + 1;
       el.classList.remove('active', 'completed');
-      
-      if (stepNum === step) {
-        el.classList.add('active');
-      } else if (stepNum < step) {
-        el.classList.add('completed');
-      }
+      if (num === step) el.classList.add('active');
+      else if (num < step) el.classList.add('completed');
     });
   }
 
-  /**
-   * Render programming languages
-   */
   renderLanguages() {
     const container = document.getElementById('languages-container');
     if (!container || !this.allSkills) return;
+    const { escapeHtml } = window.SkillZenUI;
 
-    container.innerHTML = '';
-    
-    this.allSkills.programming_languages.forEach(lang => {
+    const list = this.allSkills.programming_languages.filter((lang) =>
+      !this.languageFilter || lang.toLowerCase().includes(this.languageFilter)
+    );
+
+    const countEl = document.getElementById('lang-selected-count');
+    if (countEl) {
+      countEl.textContent = `${this.studentData.programming_languages.length} selected`;
+    }
+
+    container.innerHTML = list.length
+      ? ''
+      : '<p style="grid-column: 1 / -1; text-align: center;">No matching languages</p>';
+
+    list.forEach((lang) => {
       const isChecked = this.studentData.programming_languages.includes(lang);
-      
+      const id = `lang-${lang.replace(/[^a-zA-Z0-9]/g, '_')}`;
       const div = document.createElement('div');
       div.className = 'checkbox-item';
       div.innerHTML = `
-        <input type="checkbox" id="lang-${lang}" value="${lang}" ${isChecked ? 'checked' : ''}>
-        <label for="lang-${lang}" class="checkbox-label">${lang}</label>
+        <input type="checkbox" id="${id}" value="${escapeHtml(lang)}" ${isChecked ? 'checked' : ''}>
+        <label for="${id}" class="checkbox-label">${escapeHtml(lang)}</label>
       `;
-      
-      const checkbox = div.querySelector('input');
-      checkbox.addEventListener('change', (e) => {
+      div.querySelector('input').addEventListener('change', (e) => {
         if (e.target.checked) {
           if (!this.studentData.programming_languages.includes(lang)) {
             this.studentData.programming_languages.push(lang);
           }
         } else {
-          const index = this.studentData.programming_languages.indexOf(lang);
-          if (index > -1) {
-            this.studentData.programming_languages.splice(index, 1);
-          }
+          this.studentData.programming_languages = this.studentData.programming_languages.filter(
+            (item) => item !== lang
+          );
         }
-        console.log('Languages:', this.studentData.programming_languages);
+        if (countEl) {
+          countEl.textContent = `${this.studentData.programming_languages.length} selected`;
+        }
       });
-      
       container.appendChild(div);
     });
   }
 
-  /**
-   * Render skills selection
-   */
   renderSkills() {
     this.renderSkillCategory('technical', 'Technical Skills');
-    this.renderSkillCategory('non-technical', 'Non-Technical Skills');
+    this.renderSkillCategory('non-technical', 'Soft & Non-Technical Skills');
   }
 
   renderSkillCategory(type, title) {
-    const containerId = type === 'technical' ? 'technical-skills-container' : 'non-technical-skills-container';
+    const containerId =
+      type === 'technical' ? 'technical-skills-container' : 'non-technical-skills-container';
     const container = document.getElementById(containerId);
     if (!container || !this.allSkills) return;
 
-    container.innerHTML = `<h3 class="mb-3">${title}</h3>`;
-    
+    const { escapeHtml } = window.SkillZenUI;
+    const rawArray =
+      type === 'technical'
+        ? this.allSkills.technical_skills
+        : this.allSkills.non_technical_skills;
+
+    const skillsArray = rawArray.filter((s) =>
+      !this.skillFilter || s.toLowerCase().includes(this.skillFilter)
+    );
+
+    const selected =
+      type === 'technical'
+        ? this.studentData.technical_skills
+        : this.studentData.non_technical_skills;
+
+    container.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <h3 style="margin: 0;">${escapeHtml(title)}</h3>
+        <span style="font-size: 0.85rem; color: var(--accent-color); font-weight: 600;">${selected.length} selected</span>
+      </div>
+    `;
+
     const grid = document.createElement('div');
     grid.className = 'skill-grid';
-    
-    const skillsArray = type === 'technical' 
-      ? this.allSkills.technical_skills 
-      : this.allSkills.non_technical_skills;
-    
-    const studentSkills = type === 'technical'
-      ? this.studentData.technical_skills
-      : this.studentData.non_technical_skills;
-    
-    skillsArray.forEach(skill => {
-      const isChecked = studentSkills.includes(skill);
-      
+
+    skillsArray.forEach((skill) => {
+      const isChecked = selected.includes(skill);
+      const id = `${type}-${skill.replace(/[^a-zA-Z0-9]/g, '_')}`;
       const div = document.createElement('div');
       div.className = 'skill-chip';
       div.innerHTML = `
-        <input type="checkbox" id="${type}-${skill}" value="${skill}" ${isChecked ? 'checked' : ''}>
-        <label for="${type}-${skill}" class="skill-label">${skill}</label>
+        <input type="checkbox" id="${id}" value="${escapeHtml(skill)}" ${isChecked ? 'checked' : ''}>
+        <label for="${id}" class="skill-label">${escapeHtml(skill)}</label>
       `;
-      
-      const checkbox = div.querySelector('input');
-      checkbox.addEventListener('change', (e) => {
+
+      div.querySelector('input').addEventListener('change', (e) => {
         if (e.target.checked) {
-          if (!studentSkills.includes(skill)) {
-            studentSkills.push(skill);
-          }
+          if (!selected.includes(skill)) selected.push(skill);
         } else {
-          const index = studentSkills.indexOf(skill);
-          if (index > -1) {
-            studentSkills.splice(index, 1);
-          }
+          const idx = selected.indexOf(skill);
+          if (idx > -1) selected.splice(idx, 1);
         }
-        console.log(`${type} skills:`, studentSkills);
+        const badge = container.querySelector('span');
+        if (badge) badge.textContent = `${selected.length} selected`;
       });
-      
+
       grid.appendChild(div);
     });
-    
+
     container.appendChild(grid);
   }
 
-  /**
-   * Validate current step
-   */
   validateStep(step) {
     if (step === 1) {
       if (this.studentData.cgpa < 0 || this.studentData.cgpa > 10) {
-        this.showNotification('Please enter a valid CGPA (0-10)', 'error');
+        window.SkillZenUI.toast('Please choose a CGPA between 0 and 10', 'error');
         return false;
       }
       return true;
-    } else if (step === 2) {
-      if (this.studentData.programming_languages.length === 0) {
-        this.showNotification('Please select at least one programming language', 'error');
-        return false;
-      }
-      return true;
-    } else if (step === 3) {
-      if (this.studentData.technical_skills.length === 0) {
-        this.showNotification('Please select at least one technical skill', 'error');
-        return false;
-      }
-      return true;
+    }
+    if (step === 2 && this.studentData.programming_languages.length === 0) {
+      window.SkillZenUI.toast('Select at least one programming language', 'error');
+      return false;
+    }
+    if (step === 3 && this.studentData.technical_skills.length === 0) {
+      window.SkillZenUI.toast('Select at least one technical skill', 'error');
+      return false;
     }
     return true;
   }
 
-  /**
-   * Go to next step
-   */
   nextStep() {
-    if (this.validateStep(this.currentStep)) {
-      if (this.currentStep < this.totalSteps) {
-        this.showStep(this.currentStep + 1);
-      }
+    if (this.validateStep(this.currentStep) && this.currentStep < this.totalSteps) {
+      this.showStep(this.currentStep + 1);
     }
   }
 
-  /**
-   * Go to previous step
-   */
   prevStep() {
     if (this.currentStep > 1) {
       this.showStep(this.currentStep - 1);
     }
   }
 
-  /**
-   * Submit form and get recommendations
-   */
   async submitForm() {
-    if (!this.validateStep(3)) {
-      return;
-    }
-
-    console.log('📤 Submitting data:', this.studentData);
+    if (!this.validateStep(3)) return;
     this.showLoading(true);
-
     try {
-      const response = await window.api.getRecommendations(this.studentData);
-      
-      console.log('📥 Received response:', response);
-      
-      if (response && response.recommendations) {
-        this.recommendations = response.recommendations;
-        this.renderResults(response);
-        this.showStep(4);
-        this.showNotification('Recommendations loaded successfully!', 'success');
-      } else {
-        throw new Error('Invalid response format');
-      }
-      
+      const response = await window.api.getRecommendations({
+        ...this.studentData,
+        filters: this.filters,
+      });
+      this.recommendations = response.recommendations || [];
+      this.appliedCompanyIds = new Set(response.applied_company_ids || []);
+      this.renderResults(response);
+      this.showStep(4);
+      window.SkillZenUI.toast(`Matched ${this.recommendations.length} companies with ${response.ai_engine}!`, 'success');
     } catch (error) {
-      console.error('❌ Error:', error);
-      this.showNotification('Failed to get recommendations. Please try again.', 'error');
+      window.SkillZenUI.toast(error.message || 'Failed to get recommendations.', 'error');
     } finally {
       this.showLoading(false);
     }
   }
 
-  /**
-   * Render results
-   */
+  async applyResultFilters() {
+    await this.submitForm();
+  }
+
   renderResults(response) {
     const container = document.getElementById('results-container');
     if (!container) return;
+    const { escapeHtml } = window.SkillZenUI;
 
-    // Statistics
+    const topScore = this.recommendations[0]?.scores?.total_score || 0;
     const statsHtml = `
-      <div class="glass-card mb-4 text-center">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;">
+      <div class="glass-card mb-3 text-center">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1.5rem;">
           <div>
-            <h3 style="font-size: 2.5rem; margin: 0;">${response.total_companies}</h3>
-            <p style="margin: 0; color: var(--text-secondary);">Total Companies</p>
+            <div style="font-size: 2.2rem; font-weight: 800; color: var(--text-primary);">${response.matched_companies ?? this.recommendations.length}</div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem;">Matched Companies</div>
           </div>
           <div>
-            <h3 style="font-size: 2.5rem; margin: 0; color: var(--accent-color);">${response.eligible_companies}</h3>
-            <p style="margin: 0; color: var(--text-secondary);">Eligible Matches</p>
+            <div style="font-size: 2.2rem; font-weight: 800; color: #6ee787;">${response.eligible_companies || 0}</div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem;">Eligible For You</div>
           </div>
           <div>
-            <h3 style="font-size: 2.5rem; margin: 0;">${response.recommendations[0]?.scores?.total_score?.toFixed(1) || 0}%</h3>
-            <p style="margin: 0; color: var(--text-secondary);">Top Match Score</p>
+            <div style="font-size: 2.2rem; font-weight: 800; color: var(--accent-color);">${topScore.toFixed(1)}%</div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem;">Top Match Score</div>
           </div>
+          <div>
+            <div style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-top: 0.4rem;">${escapeHtml(response.ai_engine || 'Hybrid AI')}</div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem;">Matching Engine</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card glass-card-sm mb-3" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem; align-items: end;">
+        <div>
+          <label class="form-label" style="font-size: 0.8rem;">Search Company / Skill</label>
+          <input type="text" id="filter-search" class="form-input" placeholder="e.g. Amazon, AWS" value="${escapeHtml(this.filters.search)}">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.8rem;">Location</label>
+          <input type="text" id="filter-location" class="form-input" placeholder="e.g. Bangalore" value="${escapeHtml(this.filters.location)}">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.8rem;">Min Stipend (INR)</label>
+          <input type="number" id="filter-stipend" class="form-input" placeholder="e.g. 15000" value="${escapeHtml(this.filters.min_stipend)}">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.8rem;">Sort By</label>
+          <select id="filter-sort" class="form-input">
+            <option value="match" ${this.filters.sort_by === 'match' ? 'selected' : ''}>Best Eligible Match</option>
+            <option value="score" ${this.filters.sort_by === 'score' ? 'selected' : ''}>Highest Raw Score</option>
+            <option value="stipend" ${this.filters.sort_by === 'stipend' ? 'selected' : ''}>Highest Stipend</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; cursor: pointer;">
+            <input type="checkbox" id="filter-eligible-only" ${this.filters.eligible_only ? 'checked' : ''}>
+            Eligible Only
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" id="apply-filters-btn">
+            <i class="fas fa-filter"></i> Apply Filters
+          </button>
         </div>
       </div>
     `;
 
-    // Company cards
-    const companiesHtml = response.recommendations.slice(0, 10).map((rec, index) => 
-      this.createCompanyCard(rec, index)
-    ).join('');
+    const companiesHtml = this.recommendations.length
+      ? this.recommendations.map((rec, index) => this.createCompanyCard(rec, index)).join('')
+      : '<div class="glass-card text-center"><p>No companies match your current filters. Try relaxing the stipend or eligibility filter.</p></div>';
 
     container.innerHTML = statsHtml + companiesHtml;
+
+    document.getElementById('apply-filters-btn')?.addEventListener('click', () => {
+      this.filters.search = document.getElementById('filter-search')?.value.trim() || '';
+      this.filters.location = document.getElementById('filter-location')?.value.trim() || '';
+      this.filters.min_stipend = document.getElementById('filter-stipend')?.value.trim() || '';
+      this.filters.sort_by = document.getElementById('filter-sort')?.value || 'match';
+      this.filters.eligible_only = !!document.getElementById('filter-eligible-only')?.checked;
+      this.applyResultFilters();
+    });
   }
 
-  /**
-   * Create company card HTML
-   */
   createCompanyCard(recommendation, index) {
+    const { escapeHtml, safeUrl } = window.SkillZenUI;
     const { company, scores, gap_analysis, eligible } = recommendation;
-    
-    const matchColor = scores.total_score >= 80 ? '#4facfe' : 
-                       scores.total_score >= 60 ? '#f093fb' : '#f5576c';
-    
+
+    const score = Number(scores.total_score || 0);
+    const ringColor = score >= 80 ? '#4facfe' : score >= 60 ? '#a78bfa' : '#ff7b72';
+    const radius = 26;
+    const circumference = 2 * Math.PI * radius;
+    const dashOffset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
+
+    const isApplied = this.appliedCompanyIds.has(company.id);
+    const websiteHref = safeUrl(company.website);
+
     return `
-      <div class="company-card liquid-glass" data-index="${index}" style="margin-bottom: 2rem;">
-        <div class="company-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <div class="company-card liquid-glass stagger-item" data-index="${index}">
+        <div class="company-header">
           <div>
-            <h3 class="company-name" style="margin: 0; font-size: 1.5rem;">${company.name}</h3>
-            <p style="color: var(--text-muted); margin: 0.5rem 0 0 0;">
-              📍 ${company.location || 'Location not specified'}
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+              <h3 class="company-name">${escapeHtml(company.name)}</h3>
+              <span class="skill-badge ${eligible ? 'matched' : 'missing'}">
+                ${eligible ? '✓ VTU Eligible' : `CGPA Req: ${company.min_cgpa}`}
+              </span>
+            </div>
+            <p style="color: var(--text-secondary); margin: 0.35rem 0 0;">
+              <i class="fas fa-map-marker-alt"></i> ${escapeHtml(company.location || 'Location flexible')}
+              ${company.duration ? ` • <i class="fas fa-clock"></i> ${escapeHtml(company.duration)}` : ''}
+              ${company.stipend_range ? ` • <i class="fas fa-rupee-sign"></i> ₹${escapeHtml(company.stipend_range)}/mo` : ''}
             </p>
           </div>
-          <div class="match-score" style="font-size: 2rem; font-weight: 700; color: ${matchColor};">
-            ${scores.total_score.toFixed(1)}%
-          </div>
-        </div>
 
-        <div class="company-details" style="margin: 1rem 0;">
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-            <div>
-              <strong>Min CGPA:</strong> ${company.min_cgpa}
-            </div>
-            <div>
-              <strong>Duration:</strong> ${company.duration || 'Not specified'}
-            </div>
-            <div>
-              <strong>Stipend:</strong> ₹${company.stipend_range || 'Negotiable'}
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div style="position: relative; width: 64px; height: 64px; flex-shrink: 0;">
+              <svg width="64" height="64" viewBox="0 0 64 64" style="transform: rotate(-90deg);">
+                <circle cx="32" cy="32" r="${radius}" stroke="rgba(255,255,255,0.12)" stroke-width="5" fill="none"></circle>
+                <circle cx="32" cy="32" r="${radius}" stroke="${ringColor}" stroke-width="5" fill="none"
+                  stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}" stroke-linecap="round"></circle>
+              </svg>
+              <span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.86rem; color: ${ringColor};">
+                ${score.toFixed(0)}%
+              </span>
             </div>
           </div>
         </div>
 
-        <div style="margin: 1.5rem 0;">
-          <strong style="display: block; margin-bottom: 0.5rem;">Skills Match:</strong>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-            ${scores.tech_skills_matched.slice(0, 5).map(skill => 
-              `<span style="padding: 0.25rem 0.75rem; background: rgba(79, 172, 254, 0.2); border: 1px solid rgba(79, 172, 254, 0.5); border-radius: 8px; font-size: 0.85rem; color: #4facfe;">✓ ${skill}</span>`
-            ).join('')}
-            ${scores.tech_skills_missing.slice(0, 3).map(skill => 
-              `<span style="padding: 0.25rem 0.75rem; background: rgba(245, 87, 108, 0.2); border: 1px solid rgba(245, 87, 108, 0.5); border-radius: 8px; font-size: 0.85rem; color: #f5576c;">✗ ${skill}</span>`
-            ).join('')}
+        <p style="margin-bottom: 1rem;">${escapeHtml(company.description || '')}</p>
+
+        <div style="margin: 1rem 0;">
+          <strong style="display: block; margin-bottom: 0.5rem; font-size: 0.9rem;">Skills Alignment (click missing skills to learn):</strong>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+            ${(scores.tech_skills_matched || []).map((s) => `<span class="skill-badge matched">✓ ${escapeHtml(s)}</span>`).join('')}
+            ${(scores.lang_matched || []).map((l) => `<span class="skill-badge matched">✓ ${escapeHtml(l)}</span>`).join('')}
+            ${(scores.tech_skills_missing || []).map((s) => `<a href="/learning-paths?skill=${encodeURIComponent(s)}" class="skill-badge missing" title="Open learning path for ${escapeHtml(s)}">✗ ${escapeHtml(s)} <i class="fas fa-arrow-up-right-from-square" style="font-size:0.65rem;"></i></a>`).join('')}
+            ${(scores.lang_missing || []).map((l) => `<a href="/learning-paths?skill=${encodeURIComponent(l)}" class="skill-badge missing" title="Open learning path for ${escapeHtml(l)}">✗ ${escapeHtml(l)}</a>`).join('')}
           </div>
         </div>
 
         ${this.createGapAnalysisHTML(gap_analysis)}
 
-        <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
-          <button class="btn btn-primary" style="flex: 1;" onclick="window.open('${company.website}', '_blank')">
-            Apply Now
+        <div style="margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+          <button type="button" class="btn ${isApplied ? 'btn-glass' : 'btn-primary'}" id="apply-btn-${company.id}" onclick="app.applyToCompany(${index})" ${isApplied ? 'disabled' : ''}>
+            <i class="fas ${isApplied ? 'fa-check-circle' : 'fa-paper-plane'}"></i>
+            ${isApplied ? 'Tracked in Applications' : 'Apply & Track'}
           </button>
-          <button class="btn btn-glass" onclick="app.toggleDetails(${index})">
-            View Details
+          <a href="${websiteHref}" target="_blank" rel="noopener noreferrer" class="btn btn-glass">
+            <i class="fas fa-external-link-alt"></i> Company Site
+          </a>
+          <button type="button" class="btn btn-glass" onclick="app.toggleDetails(${index})">
+            <i class="fas fa-chart-pie"></i> Breakdown & What-If
           </button>
         </div>
 
         <div id="details-${index}" class="hidden" style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--glass-border);">
-          <h4>Contact Information</h4>
-          <p><strong>Email:</strong> ${company.email || 'Not provided'}</p>
-          <p><strong>Phone:</strong> ${company.phone || 'Not provided'}</p>
-          <p><strong>Website:</strong> <a href="${company.website}" target="_blank" style="color: var(--accent-color);">${company.website}</a></p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; align-items: center;">
+            <div style="height: 240px;">
+              <canvas id="radar-${index}"></canvas>
+            </div>
+            <div>
+              <h4 style="margin-bottom: 0.5rem;">What-If Skill Simulator</h4>
+              <p style="font-size: 0.85rem; margin-bottom: 0.75rem;">Toggle missing skills to preview your projected match score:</p>
+              <div id="whatif-controls-${index}" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                ${this.renderWhatIfChips(rec, index)}
+              </div>
+              <div id="whatif-preview-${index}" style="padding: 0.75rem 1rem; border-radius: 12px; background: var(--glass-bg-secondary); border: 1px solid var(--glass-border);">
+                Current Match: <strong>${score.toFixed(1)}%</strong>
+              </div>
+              <div style="margin-top: 1rem; font-size: 0.88rem; color: var(--text-secondary);">
+                <div><strong>Email:</strong> ${escapeHtml(company.email || 'Not provided')}</div>
+                <div><strong>Phone:</strong> ${escapeHtml(company.phone || 'Not provided')}</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     `;
   }
 
-  /**
-   * Create gap analysis HTML
-   */
-  createGapAnalysisHTML(gap_analysis) {
-    if (!gap_analysis) return '';
+  renderWhatIfChips(rec, index) {
+    const { escapeHtml } = window.SkillZenUI;
+    const missing = [
+      ...(rec.scores.tech_skills_missing || []).map((s) => ({ name: s, type: 'tech' })),
+      ...(rec.scores.lang_missing || []).map((l) => ({ name: l, type: 'lang' })),
+    ];
+    if (!missing.length) {
+      return '<span style="font-size: 0.85rem; color: #6ee787;">You already match every listed technical skill & language!</span>';
+    }
+    return missing
+      .map(
+        (item, idx) => `
+      <label style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.7rem; border-radius: 999px; background: var(--glass-bg-secondary); border: 1px solid var(--glass-border); font-size: 0.8rem; cursor: pointer;">
+        <input type="checkbox" data-whatif-index="${index}" data-skill-type="${item.type}" onchange="app.recalculateWhatIf(${index})" id="whatif-${index}-${idx}">
+        + ${escapeHtml(item.name)}
+      </label>
+    `
+      )
+      .join('');
+  }
 
-    if (gap_analysis.overall_match >= 95) {
+  recalculateWhatIf(index) {
+    const rec = this.recommendations[index];
+    if (!rec) return;
+    const checkboxes = document.querySelectorAll(`[data-whatif-index="${index}"]`);
+    let extraTech = 0;
+    let extraLang = 0;
+    checkboxes.forEach((cb) => {
+      if (cb.checked) {
+        if (cb.dataset.skillType === 'tech') extraTech += 1;
+        else extraLang += 1;
+      }
+    });
+
+    const totalTech = (rec.scores.tech_skills_matched?.length || 0) + (rec.scores.tech_skills_missing?.length || 0);
+    const totalLang = (rec.scores.lang_matched?.length || 0) + (rec.scores.lang_missing?.length || 0);
+
+    const newTechScore = totalTech > 0
+      ? ((rec.scores.tech_skills_matched.length + extraTech) / totalTech) * 100
+      : 100;
+    const newLangScore = totalLang > 0
+      ? ((rec.scores.lang_matched.length + extraLang) / totalLang) * 100
+      : 100;
+
+    const cgpaScore = rec.scores.cgpa_score || 0;
+    const softScore = rec.scores.soft_skills_score || 100;
+    const newTraditional = cgpaScore * 0.3 + newTechScore * 0.4 + newLangScore * 0.2 + softScore * 0.1;
+    const baseSemantic = rec.scores.semantic_similarity || 0;
+    const boostedSemantic = Math.min(100, baseSemantic + (extraTech + extraLang) * 10);
+    const projected = boostedSemantic * 0.35 + newTraditional * 0.65;
+    const delta = projected - rec.scores.total_score;
+
+    const preview = document.getElementById(`whatif-preview-${index}`);
+    if (preview) {
+      preview.innerHTML = `
+        Projected Match: <strong style="color: #6ee787;">${projected.toFixed(1)}%</strong>
+        ${delta > 0 ? `<span style="margin-left: 0.5rem; color: #6ee787;">(+${delta.toFixed(1)}%)</span>` : ''}
+      `;
+    }
+  }
+
+  createGapAnalysisHTML(gap) {
+    if (!gap) return '';
+    const { escapeHtml } = window.SkillZenUI;
+    const actions = gap.priority_actions || [];
+    if (!actions.length) {
       return `
-        <div style="margin-top: 1rem; padding: 1rem; background: rgba(79, 172, 254, 0.1); border-left: 4px solid #4facfe; border-radius: 8px;">
-          <h4 style="margin: 0 0 0.5rem 0; color: #4facfe;">🎉 Perfect Match!</h4>
-          <p style="margin: 0;">You meet all requirements for this company!</p>
+        <div style="padding: 0.9rem 1rem; background: rgba(79, 172, 254, 0.12); border-left: 4px solid #4facfe; border-radius: 10px;">
+          <strong style="color: #70c1ff;">Strong Match!</strong> ${escapeHtml(gap.recommendation || '')}
         </div>
       `;
     }
 
-    let html = '<div style="margin-top: 1rem; padding: 1rem; background: var(--glass-bg-secondary); border-left: 4px solid var(--accent-color); border-radius: 8px;">';
-    html += '<h4 style="margin: 0 0 1rem 0;">📊 Skill Gap Analysis</h4>';
-
-    // Priority Actions
-    if (gap_analysis.priority_actions && gap_analysis.priority_actions.length > 0) {
-      html += '<div style="margin-bottom: 1rem;"><strong>Priority Actions:</strong></div>';
-      gap_analysis.priority_actions.slice(0, 3).forEach(action => {
-        const colorMap = { HIGH: '#f5576c', MEDIUM: '#f093fb', LOW: '#4facfe' };
-        const color = colorMap[action.priority] || '#4facfe';
-        html += `
-          <div style="padding: 0.75rem; margin-bottom: 0.5rem; background: var(--glass-bg-primary); border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
-            <span>
-              <span style="padding: 0.25rem 0.5rem; background: ${color}20; color: ${color}; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-right: 0.5rem;">${action.priority}</span>
-              ${action.action}
-            </span>
-            <span style="color: var(--text-muted); font-size: 0.85rem;">${action.impact}</span>
-          </div>
-        `;
-      });
-    }
-
-    html += '</div>';
-    return html;
+    const colorMap = { CRITICAL: '#ff6b6b', HIGH: '#f5576c', MEDIUM: '#a78bfa', LOW: '#4facfe' };
+    return `
+      <div style="margin-top: 1rem; padding: 1rem; background: var(--glass-bg-secondary); border-left: 4px solid var(--accent-color); border-radius: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+          <strong><i class="fas fa-bullseye"></i> Skill Gap Insights</strong>
+          ${gap.estimated_improvement_time ? `<span style="font-size: 0.82rem; color: var(--text-muted);">Est. prep: ${escapeHtml(gap.estimated_improvement_time)}</span>` : ''}
+        </div>
+        ${actions
+          .slice(0, 3)
+          .map((action) => {
+            const color = colorMap[action.priority] || '#4facfe';
+            return `
+            <div style="padding: 0.6rem 0.85rem; margin-bottom: 0.45rem; background: var(--glass-bg-primary); border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span>
+                <span style="padding: 0.15rem 0.5rem; background: ${color}25; color: ${color}; border-radius: 6px; font-size: 0.72rem; font-weight: 700; margin-right: 0.45rem;">${escapeHtml(action.priority)}</span>
+                ${escapeHtml(action.action)}
+              </span>
+              <span style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--text-muted);">
+                ${escapeHtml(action.impact)}
+                ${action.has_learning_path && action.skill ? `<a href="/learning-paths?skill=${encodeURIComponent(action.skill)}" style="color: var(--accent-color); font-weight: 600;">Path →</a>` : ''}
+              </span>
+            </div>
+          `;
+          })
+          .join('')}
+      </div>
+    `;
   }
 
-  /**
-   * Toggle company details
-   */
   toggleDetails(index) {
     const details = document.getElementById(`details-${index}`);
-    if (details) {
-      details.classList.toggle('hidden');
+    if (!details) return;
+    const willShow = details.classList.contains('hidden');
+    details.classList.toggle('hidden');
+
+    if (willShow) {
+      const rec = this.recommendations[index];
+      if (rec) {
+        window.api.trackCompanyView(rec.company.id).catch(() => {});
+        if (window.chartManager) {
+          window.chartManager.createRadarChart(`radar-${index}`, {
+            labels: ['CGPA', 'Technical', 'Languages', 'Soft Skills', 'Semantic AI'],
+            datasets: [
+              {
+                label: rec.company.name,
+                data: [
+                  rec.scores.cgpa_score || 0,
+                  rec.scores.technical_score || rec.scores.technical_skills_score || 0,
+                  rec.scores.language_score || rec.scores.programming_languages_score || 0,
+                  rec.scores.soft_skills_score || rec.scores.non_technical_skills_score || 0,
+                  rec.scores.semantic_similarity || 0,
+                ],
+                backgroundColor: 'rgba(167, 139, 250, 0.25)',
+                borderColor: '#a78bfa',
+                pointBackgroundColor: '#a78bfa',
+                borderWidth: 2,
+              },
+            ],
+          });
+        }
+      }
     }
   }
 
-  /**
-   * Show loading overlay
-   */
+  async applyToCompany(index) {
+    const rec = this.recommendations[index];
+    if (!rec) return;
+
+    if (!this.currentStudent) {
+      window.SkillZenUI.toast('Please sign in first to track your applications!', 'info', 4000);
+      setTimeout(() => {
+        window.location.href = '/login?next=/student';
+      }, 900);
+      return;
+    }
+
+    try {
+      await window.api.createApplication({
+        company_id: rec.company.id,
+        match_score: rec.scores.total_score,
+      });
+      this.appliedCompanyIds.add(rec.company.id);
+      const btn = document.getElementById(`apply-btn-${rec.company.id}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.className = 'btn btn-glass';
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Tracked in Applications';
+      }
+      window.SkillZenUI.toast(`Application saved for ${rec.company.name}!`, 'success');
+    } catch (error) {
+      window.SkillZenUI.toast(error.message || 'Could not track application', 'error');
+    }
+  }
+
   showLoading(show) {
     let overlay = document.getElementById('loading-overlay');
-    
     if (show) {
       if (!overlay) {
         overlay = document.createElement('div');
@@ -480,89 +688,31 @@ class SkillZenApp {
         overlay.className = 'loading-overlay';
         overlay.innerHTML = `
           <div class="spinner"></div>
-          <div class="loading-text">Finding your perfect matches<span class="loading-dots"></span></div>
+          <div class="loading-text">Analyzing skills & matching VTU companies<span class="loading-dots"></span></div>
         `;
         document.body.appendChild(overlay);
       }
       overlay.classList.remove('hidden');
-      overlay.style.display = 'flex';
-    } else {
-      if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.style.display = 'none';
-      }
+    } else if (overlay) {
+      overlay.classList.add('hidden');
     }
   }
 
-  /**
-   * Show notification
-   */
-  showNotification(message, type = 'info') {
-    const notification = document.createElement('div');
-    notification.className = `notification notification-${type} slide-in-down`;
-    notification.style.cssText = `
-      position: fixed;
-      top: 2rem;
-      right: 2rem;
-      padding: 1rem 2rem;
-      background: var(--glass-bg-primary);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      box-shadow: var(--shadow-lg);
-      z-index: 10000;
-      max-width: 400px;
-      color: var(--text-primary);
-    `;
-    
-    const color = type === 'error' ? '#f5576c' : type === 'success' ? '#4facfe' : '#f093fb';
-    notification.style.borderLeft = `4px solid ${color}`;
-    
-    notification.textContent = message;
-    document.body.appendChild(notification);
-    
-    setTimeout(() => {
-      notification.classList.add('fade-out');
-      setTimeout(() => notification.remove(), 500);
-    }, 3000);
-  }
-
-  /**
-   * Restart the application
-   */
   restart() {
     this.studentData = {
-      cgpa: 7.0,
-      sgpa: 7.0,
+      cgpa: 7.5,
+      sgpa: 7.5,
       technical_skills: [],
       non_technical_skills: [],
-      programming_languages: []
+      programming_languages: [],
     };
-    this.recommendations = null;
+    this.recommendations = [];
     this.showStep(1);
-    
-    // Reset sliders
-    const cgpaSlider = document.getElementById('cgpa-slider');
-    const sgpaSlider = document.getElementById('sgpa-slider');
-    if (cgpaSlider) {
-      cgpaSlider.value = 7.0;
-      document.getElementById('cgpa-value').textContent = '7.0';
-    }
-    if (sgpaSlider) {
-      sgpaSlider.value = 7.0;
-      document.getElementById('sgpa-value').textContent = '7.0';
-    }
   }
 }
 
-// Initialize app when DOM is ready
-let app;
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    app = new SkillZenApp();
-    window.app = app;
-  });
-} else {
-  app = new SkillZenApp();
-  window.app = app;
-}
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('[data-step="1"]')) {
+    window.app = new SkillZenApp();
+  }
+});

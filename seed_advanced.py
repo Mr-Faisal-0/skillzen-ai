@@ -1,23 +1,25 @@
 """
 SkillZen AI v2.0 - Advanced Seed Data
-Populates database with skill trends, learning paths, and analytics
+Non-destructive, idempotent seeder for skill trends, learning paths,
+platform analytics, demo students, and demo applications.
 """
-import json
-from app import create_app, db
-from app.models import (
-    Company, Admin, SkillTrend, LearningPath, 
-    PlatformAnalytics, StudentProfileExtended
-)
-from datetime import datetime, timedelta
+
+from datetime import timedelta
 import random
 
-app = create_app()
-
-
-# ============== SKILL TRENDS DATA ==============
+from app import create_app, db
+from app.analytics import AnalyticsEngine
+from app.models import (
+    Application,
+    Company,
+    LearningPath,
+    PlatformAnalytics,
+    SkillTrend,
+    StudentProfileExtended,
+    utc_now,
+)
 
 SKILL_TRENDS_DATA = [
-    # HOT SKILLS
     {
         'skill_name': 'Python',
         'category': 'programming',
@@ -27,9 +29,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 25000,
         'difficulty_level': 'medium',
-        'description': 'General-purpose programming language widely used in AI, web development, and data science',
+        'description': 'General-purpose programming language widely used in AI, backend engineering, and data science.',
         'icon': 'fab fa-python',
-        'color': '#3776ab'
+        'color': '#3776ab',
     },
     {
         'skill_name': 'Machine Learning',
@@ -40,9 +42,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 40000,
         'difficulty_level': 'hard',
-        'description': 'AI technology enabling systems to learn from data',
+        'description': 'Predictive modeling, supervised/unsupervised learning, and neural pipelines.',
         'icon': 'fas fa-brain',
-        'color': '#ff6f00'
+        'color': '#ff6f00',
     },
     {
         'skill_name': 'React',
@@ -53,9 +55,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 22000,
         'difficulty_level': 'medium',
-        'description': 'Popular JavaScript library for building user interfaces',
+        'description': 'Component-driven JavaScript library for modern web applications.',
         'icon': 'fab fa-react',
-        'color': '#61dafb'
+        'color': '#61dafb',
     },
     {
         'skill_name': 'AWS',
@@ -66,12 +68,10 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 35000,
         'difficulty_level': 'hard',
-        'description': 'Amazon Web Services - leading cloud computing platform',
+        'description': 'Amazon Web Services — cloud infrastructure, serverless, and storage.',
         'icon': 'fab fa-aws',
-        'color': '#ff9900'
+        'color': '#ff9900',
     },
-    
-    # EMERGING SKILLS
     {
         'skill_name': 'Kubernetes',
         'category': 'technical',
@@ -81,9 +81,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'emerging',
         'avg_salary_boost': 38000,
         'difficulty_level': 'hard',
-        'description': 'Container orchestration platform',
+        'description': 'Production container orchestration and automated scaling.',
         'icon': 'fas fa-dharmachakra',
-        'color': '#326ce5'
+        'color': '#326ce5',
     },
     {
         'skill_name': 'Rust',
@@ -94,9 +94,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'emerging',
         'avg_salary_boost': 45000,
         'difficulty_level': 'hard',
-        'description': 'Systems programming language focused on safety and performance',
+        'description': 'Memory-safe systems programming language with high runtime performance.',
         'icon': 'fas fa-cog',
-        'color': '#ce422b'
+        'color': '#ce422b',
     },
     {
         'skill_name': 'Flutter',
@@ -107,12 +107,10 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'emerging',
         'avg_salary_boost': 28000,
         'difficulty_level': 'medium',
-        'description': 'Cross-platform mobile development framework',
+        'description': 'Cross-platform mobile and desktop UI toolkit by Google.',
         'icon': 'fas fa-mobile-alt',
-        'color': '#02569b'
+        'color': '#02569b',
     },
-    
-    # STABLE SKILLS
     {
         'skill_name': 'Java',
         'category': 'programming',
@@ -122,9 +120,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'stable',
         'avg_salary_boost': 20000,
         'difficulty_level': 'medium',
-        'description': 'Enterprise-grade object-oriented programming language',
+        'description': 'Enterprise object-oriented language powering backend services and Android.',
         'icon': 'fab fa-java',
-        'color': '#007396'
+        'color': '#007396',
     },
     {
         'skill_name': 'SQL',
@@ -135,9 +133,22 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'stable',
         'avg_salary_boost': 18000,
         'difficulty_level': 'easy',
-        'description': 'Database query language',
+        'description': 'Relational database querying, indexing, and data modeling.',
         'icon': 'fas fa-database',
-        'color': '#00758f'
+        'color': '#00758f',
+    },
+    {
+        'skill_name': 'Spring Boot',
+        'category': 'technical',
+        'demand_count': 34,
+        'student_count': 160,
+        'growth_rate': 41.0,
+        'trend_status': 'hot',
+        'avg_salary_boost': 26000,
+        'difficulty_level': 'medium',
+        'description': 'Production-ready Java backend framework for REST APIs and microservices.',
+        'icon': 'fas fa-leaf',
+        'color': '#6db33f',
     },
     {
         'skill_name': 'Git',
@@ -148,12 +159,10 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'stable',
         'avg_salary_boost': 5000,
         'difficulty_level': 'easy',
-        'description': 'Version control system',
+        'description': 'Distributed version control for collaborative software development.',
         'icon': 'fab fa-git-alt',
-        'color': '#f05032'
+        'color': '#f05032',
     },
-    
-    # MORE TRENDING SKILLS
     {
         'skill_name': 'Docker',
         'category': 'technical',
@@ -163,9 +172,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 30000,
         'difficulty_level': 'medium',
-        'description': 'Containerization platform',
+        'description': 'Container packaging for reproducible development and cloud deployment.',
         'icon': 'fab fa-docker',
-        'color': '#2496ed'
+        'color': '#2496ed',
     },
     {
         'skill_name': 'Node.js',
@@ -176,9 +185,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 24000,
         'difficulty_level': 'medium',
-        'description': 'JavaScript runtime for server-side development',
+        'description': 'Event-driven JavaScript runtime for scalable APIs and real-time apps.',
         'icon': 'fab fa-node-js',
-        'color': '#339933'
+        'color': '#339933',
     },
     {
         'skill_name': 'TypeScript',
@@ -189,9 +198,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'emerging',
         'avg_salary_boost': 26000,
         'difficulty_level': 'medium',
-        'description': 'Typed superset of JavaScript',
+        'description': 'Statically typed JavaScript for maintainable large-scale frontend/backend apps.',
         'icon': 'fas fa-code',
-        'color': '#3178c6'
+        'color': '#3178c6',
     },
     {
         'skill_name': 'MongoDB',
@@ -202,9 +211,9 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'hot',
         'avg_salary_boost': 22000,
         'difficulty_level': 'medium',
-        'description': 'NoSQL database',
+        'description': 'Document-oriented NoSQL database for flexible JSON schemas.',
         'icon': 'fas fa-leaf',
-        'color': '#47a248'
+        'color': '#47a248',
     },
     {
         'skill_name': 'GraphQL',
@@ -215,14 +224,11 @@ SKILL_TRENDS_DATA = [
         'trend_status': 'emerging',
         'avg_salary_boost': 28000,
         'difficulty_level': 'medium',
-        'description': 'Query language for APIs',
+        'description': 'Strongly typed API query language enabling exact data fetching.',
         'icon': 'fas fa-project-diagram',
-        'color': '#e10098'
-    }
+        'color': '#e10098',
+    },
 ]
-
-
-# ============== LEARNING PATHS DATA ==============
 
 LEARNING_PATHS_DATA = [
     {
@@ -232,67 +238,62 @@ LEARNING_PATHS_DATA = [
         'prerequisites': [],
         'resources': {
             'courses': [
-                {'name': 'Python for Beginners', 'platform': 'Coursera', 'url': 'https://coursera.org', 'type': 'free'},
-                {'name': 'Complete Python Bootcamp', 'platform': 'Udemy', 'url': 'https://udemy.com', 'type': 'paid'},
-                {'name': 'Python Tutorial', 'platform': 'W3Schools', 'url': 'https://w3schools.com/python', 'type': 'free'}
+                {'name': 'CS50P: Python Programming', 'platform': 'edX', 'url': 'https://cs50.harvard.edu/python/', 'type': 'free'},
+                {'name': 'Complete Python Bootcamp', 'platform': 'Udemy', 'url': 'https://www.udemy.com', 'type': 'paid'},
+                {'name': 'Official Python Tutorial', 'platform': 'Python.org', 'url': 'https://docs.python.org/3/tutorial/', 'type': 'free'},
             ],
             'videos': [
-                {'name': 'Python Full Course', 'creator': 'FreeCodeCamp', 'url': 'https://youtube.com', 'duration': '4.5 hours'},
-                {'name': 'Python Crash Course', 'creator': 'Traversy Media', 'url': 'https://youtube.com', 'duration': '1.5 hours'}
+                {'name': 'Python Full Course for Beginners', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com/watch?v=rfscVS0vtbw', 'duration': '4.5 hours'},
             ],
             'books': [
                 {'name': 'Python Crash Course', 'author': 'Eric Matthes'},
-                {'name': 'Automate the Boring Stuff', 'author': 'Al Sweigart'}
+                {'name': 'Automate the Boring Stuff', 'author': 'Al Sweigart'},
             ],
             'practice': [
-                {'name': 'HackerRank Python', 'url': 'https://hackerrank.com'},
-                {'name': 'LeetCode Python', 'url': 'https://leetcode.com'}
-            ]
+                {'name': 'HackerRank Python', 'url': 'https://www.hackerrank.com/domains/python'},
+                {'name': 'LeetCode Python', 'url': 'https://leetcode.com'},
+            ],
         },
         'learning_steps': [
-            {'step': 1, 'title': 'Basics & Syntax', 'duration': '2 weeks', 'topics': ['Variables', 'Data Types', 'Operators', 'Control Flow']},
-            {'step': 2, 'title': 'Functions & Modules', 'duration': '2 weeks', 'topics': ['Functions', 'Lambda', 'Modules', 'Packages']},
-            {'step': 3, 'title': 'OOP Concepts', 'duration': '2 weeks', 'topics': ['Classes', 'Inheritance', 'Polymorphism']},
-            {'step': 4, 'title': 'File Handling & Libraries', 'duration': '2 weeks', 'topics': ['File I/O', 'Common Libraries', 'APIs']},
-            {'step': 5, 'title': 'Projects', 'duration': '2-4 weeks', 'topics': ['Build 3-5 projects', 'Portfolio']}
+            {'step': 1, 'title': 'Syntax & Control Flow', 'duration': '2 weeks', 'topics': ['Variables', 'Lists & Dicts', 'Loops', 'Functions']},
+            {'step': 2, 'title': 'Modules & Virtual Environments', 'duration': '2 weeks', 'topics': ['pip & venv', 'Standard Library', 'Error Handling']},
+            {'step': 3, 'title': 'Object-Oriented Python', 'duration': '2 weeks', 'topics': ['Classes', 'Inheritance', 'Dataclasses']},
+            {'step': 4, 'title': 'APIs, Files & Testing', 'duration': '2 weeks', 'topics': ['JSON & CSV', 'Requests', 'Pytest/Unittest']},
+            {'step': 5, 'title': 'Capstone Projects', 'duration': '2-4 weeks', 'topics': ['Flask API', 'CLI Automation Tool']},
         ],
         'completion_rate': 78.5,
-        'avg_time_to_learn': '10 weeks'
+        'avg_time_to_learn': '10 weeks',
     },
     {
         'skill_name': 'Machine Learning',
         'difficulty': 'advanced',
         'estimated_time': '16-24 weeks',
-        'prerequisites': ['Python', 'Mathematics', 'Statistics'],
+        'prerequisites': ['Python', 'Linear Algebra', 'Statistics'],
         'resources': {
             'courses': [
-                {'name': 'Machine Learning by Andrew Ng', 'platform': 'Coursera', 'url': 'https://coursera.org', 'type': 'free'},
-                {'name': 'Deep Learning Specialization', 'platform': 'Coursera', 'url': 'https://coursera.org', 'type': 'paid'},
-                {'name': 'Fast.ai Practical Deep Learning', 'platform': 'Fast.ai', 'url': 'https://fast.ai', 'type': 'free'}
+                {'name': 'Machine Learning Specialization', 'platform': 'Coursera', 'url': 'https://www.coursera.org', 'type': 'free'},
+                {'name': 'Practical Deep Learning for Coders', 'platform': 'fast.ai', 'url': 'https://course.fast.ai', 'type': 'free'},
             ],
             'videos': [
-                {'name': 'ML Full Course', 'creator': 'FreeCodeCamp', 'url': 'https://youtube.com', 'duration': '10 hours'},
-                {'name': '3Blue1Brown Neural Networks', 'creator': '3Blue1Brown', 'url': 'https://youtube.com', 'duration': '3 hours'}
+                {'name': 'Neural Networks Series', 'creator': '3Blue1Brown', 'url': 'https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi', 'duration': '3 hours'},
             ],
             'books': [
-                {'name': 'Hands-On Machine Learning', 'author': 'Aurélien Géron'},
-                {'name': 'Pattern Recognition and ML', 'author': 'Christopher Bishop'}
+                {'name': 'Hands-On Machine Learning', 'author': 'Aurelien Geron'},
             ],
             'practice': [
-                {'name': 'Kaggle Competitions', 'url': 'https://kaggle.com'},
-                {'name': 'Google Colab Projects', 'url': 'https://colab.research.google.com'}
-            ]
+                {'name': 'Kaggle Competitions', 'url': 'https://www.kaggle.com'},
+                {'name': 'Google Colab', 'url': 'https://colab.research.google.com'},
+            ],
         },
         'learning_steps': [
-            {'step': 1, 'title': 'Math Foundations', 'duration': '3 weeks', 'topics': ['Linear Algebra', 'Calculus', 'Statistics', 'Probability']},
-            {'step': 2, 'title': 'Python for ML', 'duration': '3 weeks', 'topics': ['NumPy', 'Pandas', 'Matplotlib', 'Scikit-learn']},
-            {'step': 3, 'title': 'Supervised Learning', 'duration': '4 weeks', 'topics': ['Regression', 'Classification', 'Decision Trees', 'SVM']},
-            {'step': 4, 'title': 'Deep Learning', 'duration': '4 weeks', 'topics': ['Neural Networks', 'CNN', 'RNN', 'Transfer Learning']},
-            {'step': 5, 'title': 'Advanced Topics', 'duration': '3 weeks', 'topics': ['NLP', 'Computer Vision', 'Reinforcement Learning']},
-            {'step': 6, 'title': 'Projects & Deployment', 'duration': '3-7 weeks', 'topics': ['Build portfolio', 'Model deployment', 'MLOps']}
+            {'step': 1, 'title': 'Math Foundations', 'duration': '3 weeks', 'topics': ['Linear Algebra', 'Probability', 'Gradient Descent']},
+            {'step': 2, 'title': 'Data Wrangling Stack', 'duration': '3 weeks', 'topics': ['NumPy', 'Pandas', 'Feature Engineering']},
+            {'step': 3, 'title': 'Classical ML with Scikit-learn', 'duration': '4 weeks', 'topics': ['Regression', 'Random Forests', 'Cross-Validation']},
+            {'step': 4, 'title': 'Deep Learning & NLP', 'duration': '4 weeks', 'topics': ['PyTorch/TensorFlow', 'CNNs', 'Transformers']},
+            {'step': 5, 'title': 'Deployment & Portfolio', 'duration': '3-6 weeks', 'topics': ['Model Evaluation', 'Flask/FastAPI Serving']},
         ],
         'completion_rate': 45.2,
-        'avg_time_to_learn': '20 weeks'
+        'avg_time_to_learn': '20 weeks',
     },
     {
         'skill_name': 'React',
@@ -301,190 +302,448 @@ LEARNING_PATHS_DATA = [
         'prerequisites': ['HTML', 'CSS', 'JavaScript'],
         'resources': {
             'courses': [
-                {'name': 'React - The Complete Guide', 'platform': 'Udemy', 'url': 'https://udemy.com', 'type': 'paid'},
-                {'name': 'React Official Tutorial', 'platform': 'React.dev', 'url': 'https://react.dev', 'type': 'free'},
-                {'name': 'Scrimba React Course', 'platform': 'Scrimba', 'url': 'https://scrimba.com', 'type': 'free'}
+                {'name': 'React Official Learn Guide', 'platform': 'react.dev', 'url': 'https://react.dev/learn', 'type': 'free'},
+                {'name': 'Full Stack Open', 'platform': 'University of Helsinki', 'url': 'https://fullstackopen.com', 'type': 'free'},
             ],
             'videos': [
-                {'name': 'React Course - Beginner', 'creator': 'FreeCodeCamp', 'url': 'https://youtube.com', 'duration': '12 hours'},
-                {'name': 'React in 100 Seconds', 'creator': 'Fireship', 'url': 'https://youtube.com', 'duration': '2 minutes'}
+                {'name': 'React Beginner Course', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com', 'duration': '10 hours'},
             ],
             'books': [
-                {'name': 'Learning React', 'author': 'Alex Banks'},
-                {'name': 'React Up and Running', 'author': 'Stoyan Stefanov'}
+                {'name': 'Learning React', 'author': 'Alex Banks & Eve Porcello'},
             ],
             'practice': [
-                {'name': 'Frontend Mentor', 'url': 'https://frontendmentor.io'},
-                {'name': 'React Challenges', 'url': 'https://react-challenges.com'}
-            ]
+                {'name': 'Frontend Mentor', 'url': 'https://www.frontendmentor.io'},
+            ],
         },
         'learning_steps': [
-            {'step': 1, 'title': 'JavaScript ES6+', 'duration': '2 weeks', 'topics': ['Arrow Functions', 'Destructuring', 'Promises', 'Async/Await']},
-            {'step': 2, 'title': 'React Basics', 'duration': '2 weeks', 'topics': ['JSX', 'Components', 'Props', 'State']},
-            {'step': 3, 'title': 'Advanced Concepts', 'duration': '2 weeks', 'topics': ['Hooks', 'Context API', 'Routing', 'Forms']},
-            {'step': 4, 'title': 'State Management', 'duration': '2 weeks', 'topics': ['Redux', 'Redux Toolkit', 'Zustand']},
-            {'step': 5, 'title': 'Projects', 'duration': '2-4 weeks', 'topics': ['Build 3-5 React apps', 'Deployment']}
+            {'step': 1, 'title': 'Modern JavaScript ES6+', 'duration': '2 weeks', 'topics': ['Destructuring', 'Modules', 'Async/Await']},
+            {'step': 2, 'title': 'Components, Props & State', 'duration': '2 weeks', 'topics': ['JSX', 'useState', 'Lifting State']},
+            {'step': 3, 'title': 'Hooks & Effects', 'duration': '2 weeks', 'topics': ['useEffect', 'useMemo', 'Custom Hooks']},
+            {'step': 4, 'title': 'Routing & Data Fetching', 'duration': '2 weeks', 'topics': ['React Router', 'React Query']},
+            {'step': 5, 'title': 'Production Projects', 'duration': '2-4 weeks', 'topics': ['Portfolio Dashboard', 'Testing & Deployment']},
         ],
         'completion_rate': 68.7,
-        'avg_time_to_learn': '10 weeks'
-    }
+        'avg_time_to_learn': '10 weeks',
+    },
+    {
+        'skill_name': 'Java',
+        'difficulty': 'beginner',
+        'estimated_time': '8-10 weeks',
+        'prerequisites': [],
+        'resources': {
+            'courses': [
+                {'name': 'Java Programming MOOC', 'platform': 'University of Helsinki', 'url': 'https://java-programming.mooc.fi', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'Java Full Course', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com', 'duration': '9 hours'},
+            ],
+            'books': [
+                {'name': 'Effective Java', 'author': 'Joshua Bloch'},
+            ],
+            'practice': [
+                {'name': 'HackerRank Java', 'url': 'https://www.hackerrank.com/domains/java'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'Java Fundamentals', 'duration': '2 weeks', 'topics': ['JVM/JDK', 'Primitives', 'Control Flow']},
+            {'step': 2, 'title': 'OOP & Interfaces', 'duration': '2 weeks', 'topics': ['Encapsulation', 'Polymorphism', 'Abstract Classes']},
+            {'step': 3, 'title': 'Collections & Generics', 'duration': '2 weeks', 'topics': ['List/Map/Set', 'Streams', 'Lambdas']},
+            {'step': 4, 'title': 'JDBC, Concurrency & Maven', 'duration': '2 weeks', 'topics': ['Threads', 'Maven/Gradle', 'JUnit']},
+        ],
+        'completion_rate': 74.0,
+        'avg_time_to_learn': '9 weeks',
+    },
+    {
+        'skill_name': 'Spring Boot',
+        'difficulty': 'intermediate',
+        'estimated_time': '6-8 weeks',
+        'prerequisites': ['Java', 'SQL'],
+        'resources': {
+            'courses': [
+                {'name': 'Spring Boot Guides', 'platform': 'spring.io', 'url': 'https://spring.io/guides', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'Spring Boot Tutorial', 'creator': 'Amigoscode', 'url': 'https://www.youtube.com', 'duration': '4 hours'},
+            ],
+            'books': [
+                {'name': 'Spring in Action', 'author': 'Craig Walls'},
+            ],
+            'practice': [
+                {'name': 'Spring Initializr', 'url': 'https://start.spring.io'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'Spring Core & IoC', 'duration': '1.5 weeks', 'topics': ['Dependency Injection', 'Beans', 'Configuration']},
+            {'step': 2, 'title': 'REST APIs with Spring Web', 'duration': '2 weeks', 'topics': ['Controllers', 'DTOs', 'Validation']},
+            {'step': 3, 'title': 'Spring Data JPA & Security', 'duration': '2 weeks', 'topics': ['Repositories', 'JWT Auth', 'Migrations']},
+            {'step': 4, 'title': 'Testing & Dockerizing', 'duration': '1.5 weeks', 'topics': ['MockMvc', 'Container Build']},
+        ],
+        'completion_rate': 63.0,
+        'avg_time_to_learn': '7 weeks',
+    },
+    {
+        'skill_name': 'SQL',
+        'difficulty': 'beginner',
+        'estimated_time': '4-6 weeks',
+        'prerequisites': [],
+        'resources': {
+            'courses': [
+                {'name': 'SQLBolt Interactive Lessons', 'platform': 'SQLBolt', 'url': 'https://sqlbolt.com', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'SQL Database Tutorial', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com', 'duration': '4 hours'},
+            ],
+            'books': [
+                {'name': 'Learning SQL', 'author': 'Alan Beaulieu'},
+            ],
+            'practice': [
+                {'name': 'LeetCode SQL 50', 'url': 'https://leetcode.com/studyplan/top-sql-50/'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'SELECT, Filtering & Sorting', 'duration': '1 week', 'topics': ['WHERE', 'ORDER BY', 'LIMIT']},
+            {'step': 2, 'title': 'Joins & Aggregations', 'duration': '1.5 weeks', 'topics': ['INNER/LEFT JOIN', 'GROUP BY', 'HAVING']},
+            {'step': 3, 'title': 'Subqueries & Window Functions', 'duration': '1.5 weeks', 'topics': ['CTEs', 'RANK()', 'ROW_NUMBER()']},
+            {'step': 4, 'title': 'Schema Design & Indexing', 'duration': '1 week', 'topics': ['Normalization', 'Indexes', 'EXPLAIN']},
+        ],
+        'completion_rate': 84.0,
+        'avg_time_to_learn': '5 weeks',
+    },
+    {
+        'skill_name': 'AWS',
+        'difficulty': 'intermediate',
+        'estimated_time': '8-10 weeks',
+        'prerequisites': ['Linux Basics', 'Networking'],
+        'resources': {
+            'courses': [
+                {'name': 'AWS Skill Builder Cloud Essentials', 'platform': 'AWS', 'url': 'https://skillbuilder.aws', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'AWS Certified Cloud Practitioner', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com', 'duration': '13 hours'},
+            ],
+            'books': [
+                {'name': 'AWS Certified Solutions Architect Study Guide', 'author': 'Ben Piper'},
+            ],
+            'practice': [
+                {'name': 'AWS Free Tier Labs', 'url': 'https://aws.amazon.com/free/'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'IAM, VPC & Networking', 'duration': '2 weeks', 'topics': ['IAM Roles', 'Subnets', 'Security Groups']},
+            {'step': 2, 'title': 'Compute & Storage', 'duration': '2 weeks', 'topics': ['EC2', 'S3', 'EBS', 'Lambda']},
+            {'step': 3, 'title': 'Databases & Serverless', 'duration': '2 weeks', 'topics': ['RDS', 'DynamoDB', 'API Gateway']},
+            {'step': 4, 'title': 'Monitoring & CI/CD', 'duration': '2 weeks', 'topics': ['CloudWatch', 'CodePipeline', 'IaC']},
+        ],
+        'completion_rate': 59.0,
+        'avg_time_to_learn': '9 weeks',
+    },
+    {
+        'skill_name': 'Docker',
+        'difficulty': 'intermediate',
+        'estimated_time': '3-4 weeks',
+        'prerequisites': ['Linux CLI', 'Git'],
+        'resources': {
+            'courses': [
+                {'name': 'Docker Getting Started', 'platform': 'Docker Docs', 'url': 'https://docs.docker.com/get-started/', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'Docker Tutorial for Beginners', 'creator': 'TechWorld with Nana', 'url': 'https://www.youtube.com', 'duration': '3 hours'},
+            ],
+            'books': [
+                {'name': 'Docker Deep Dive', 'author': 'Nigel Poulton'},
+            ],
+            'practice': [
+                {'name': 'Play with Docker', 'url': 'https://labs.play-with-docker.com'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'Images & Containers', 'duration': '1 week', 'topics': ['docker run', 'Volumes', 'Port Mapping']},
+            {'step': 2, 'title': 'Writing Dockerfiles', 'duration': '1 week', 'topics': ['Multi-stage Builds', 'Caching', '.dockerignore']},
+            {'step': 3, 'title': 'Docker Compose', 'duration': '1 week', 'topics': ['Multi-container Apps', 'Networks', 'Env Vars']},
+        ],
+        'completion_rate': 76.0,
+        'avg_time_to_learn': '3 weeks',
+    },
+    {
+        'skill_name': 'Node.js',
+        'difficulty': 'intermediate',
+        'estimated_time': '6-8 weeks',
+        'prerequisites': ['JavaScript'],
+        'resources': {
+            'courses': [
+                {'name': 'The Odin Project — NodeJS', 'platform': 'Odin Project', 'url': 'https://www.theodinproject.com', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'Node.js and Express Full Course', 'creator': 'freeCodeCamp', 'url': 'https://www.youtube.com', 'duration': '8 hours'},
+            ],
+            'books': [
+                {'name': 'Node.js Design Patterns', 'author': 'Mario Casciaro'},
+            ],
+            'practice': [
+                {'name': 'Build a RESTful Auth API', 'url': 'https://expressjs.com'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'Event Loop & Core Modules', 'duration': '1.5 weeks', 'topics': ['fs', 'path', 'Streams', 'npm']},
+            {'step': 2, 'title': 'Express.js & Middleware', 'duration': '2 weeks', 'topics': ['Routing', 'Error Handling', 'Validation']},
+            {'step': 3, 'title': 'Auth & Databases', 'duration': '2 weeks', 'topics': ['JWT', 'PostgreSQL/MongoDB', 'Rate Limiting']},
+            {'step': 4, 'title': 'Testing & Deployment', 'duration': '1.5 weeks', 'topics': ['Supertest', 'PM2/Docker']},
+        ],
+        'completion_rate': 71.0,
+        'avg_time_to_learn': '7 weeks',
+    },
+    {
+        'skill_name': 'Kubernetes',
+        'difficulty': 'advanced',
+        'estimated_time': '8-10 weeks',
+        'prerequisites': ['Docker', 'Linux Networking'],
+        'resources': {
+            'courses': [
+                {'name': 'Introduction to Kubernetes', 'platform': 'Linux Foundation', 'url': 'https://training.linuxfoundation.org', 'type': 'free'},
+            ],
+            'videos': [
+                {'name': 'Kubernetes Tutorial for Beginners', 'creator': 'TechWorld with Nana', 'url': 'https://www.youtube.com', 'duration': '4 hours'},
+            ],
+            'books': [
+                {'name': 'Kubernetes Up & Running', 'author': 'Brendan Burns'},
+            ],
+            'practice': [
+                {'name': 'Killercoda K8s Scenarios', 'url': 'https://killercoda.com'},
+            ],
+        },
+        'learning_steps': [
+            {'step': 1, 'title': 'Cluster Architecture', 'duration': '2 weeks', 'topics': ['Control Plane', 'Nodes', 'kubectl']},
+            {'step': 2, 'title': 'Pods, Deployments & Services', 'duration': '2.5 weeks', 'topics': ['ReplicaSets', 'ClusterIP', 'Ingress']},
+            {'step': 3, 'title': 'ConfigMaps, Secrets & Volumes', 'duration': '2 weeks', 'topics': ['PersistentVolumes', 'Env Injection']},
+            {'step': 4, 'title': 'Helm & Autoscaling', 'duration': '2 weeks', 'topics': ['HPA', 'Probes', 'Helm Charts']},
+        ],
+        'completion_rate': 51.0,
+        'avg_time_to_learn': '9 weeks',
+    },
 ]
 
 
 def seed_skill_trends():
-    """Seed skill trends data"""
-    print("\n🔥 Seeding Skill Trends...")
-    
-    SkillTrend.query.delete()
-    
+    """Upsert skill trends data without wiping existing custom records."""
+    print("\nSeeding Skill Trends...")
+    added = 0
     for data in SKILL_TRENDS_DATA:
-        trend = SkillTrend(**data)
-        db.session.add(trend)
-        print(f"  + {data['skill_name']} ({data['trend_status']})")
-    
+        existing = SkillTrend.query.filter_by(skill_name=data['skill_name']).first()
+        if not existing:
+            db.session.add(SkillTrend(**data))
+            added += 1
+        else:
+            for key in ('category', 'description', 'icon', 'color', 'difficulty_level', 'avg_salary_boost'):
+                if not getattr(existing, key):
+                    setattr(existing, key, data[key])
     db.session.commit()
-    print(f"✅ Seeded {len(SKILL_TRENDS_DATA)} skill trends!")
+    print(f"Skill trends ready ({added} added, {SkillTrend.query.count()} total).")
 
 
 def seed_learning_paths():
-    """Seed learning paths data"""
-    print("\n📚 Seeding Learning Paths...")
-    
-    LearningPath.query.delete()
-    
+    """Upsert learning paths without wiping user progress."""
+    print("\nSeeding Learning Paths...")
+    added = 0
     for data in LEARNING_PATHS_DATA:
-        path = LearningPath(
-            skill_name=data['skill_name'],
-            difficulty=data['difficulty'],
-            estimated_time=data['estimated_time'],
-            completion_rate=data['completion_rate'],
-            avg_time_to_learn=data['avg_time_to_learn']
-        )
-        path.set_prerequisites(data['prerequisites'])
-        path.set_resources(data['resources'])
-        path.set_learning_steps(data['learning_steps'])
-        
-        db.session.add(path)
-        print(f"  + {data['skill_name']} ({data['difficulty']})")
-    
+        existing = LearningPath.query.filter_by(skill_name=data['skill_name']).first()
+        if not existing:
+            path = LearningPath(
+                skill_name=data['skill_name'],
+                difficulty=data['difficulty'],
+                estimated_time=data['estimated_time'],
+                completion_rate=data['completion_rate'],
+                avg_time_to_learn=data['avg_time_to_learn'],
+            )
+            path.set_prerequisites(data['prerequisites'])
+            path.set_resources(data['resources'])
+            path.set_learning_steps(data['learning_steps'])
+            db.session.add(path)
+            added += 1
     db.session.commit()
-    print(f"✅ Seeded {len(LEARNING_PATHS_DATA)} learning paths!")
+    print(f"Learning paths ready ({added} added, {LearningPath.query.count()} total).")
 
 
 def seed_platform_analytics():
-    """Seed platform analytics for last 30 days"""
-    print("\n📊 Seeding Platform Analytics...")
-    
-    PlatformAnalytics.query.delete()
-    
-    end_date = datetime.now().date()
-    
-    for i in range(30):
+    """Seed 30 days of historical platform analytics if table is empty."""
+    print("\nSeeding Platform Analytics...")
+    if PlatformAnalytics.query.count() > 0:
+        AnalyticsEngine.record_daily_snapshot()
+        print("Platform analytics already present; updated today's snapshot.")
+        return
+
+    end_date = utc_now().date()
+    for i in range(29, -1, -1):
         date = end_date - timedelta(days=i)
-        
-        analytics = PlatformAnalytics(
+        day_offset = 29 - i
+        record = PlatformAnalytics(
             date=date,
-            total_students=100 + (i * 5) + random.randint(-10, 10),
-            active_students=80 + (i * 3) + random.randint(-5, 5),
-            new_registrations=random.randint(2, 10),
-            total_companies=15 + random.randint(-2, 3),
-            active_companies=12 + random.randint(-1, 2),
-            total_applications=50 + (i * 4) + random.randint(-8, 8),
-            successful_placements=10 + (i // 3) + random.randint(-2, 2),
-            avg_match_score=70.0 + random.uniform(-5, 5),
-            avg_profile_completeness=65.0 + random.uniform(-3, 3)
+            total_students=90 + (day_offset * 3) + random.randint(0, 4),
+            active_students=65 + (day_offset * 2) + random.randint(0, 4),
+            new_registrations=random.randint(2, 8),
+            total_companies=6,
+            active_companies=6,
+            total_applications=25 + (day_offset * 2) + random.randint(0, 3),
+            successful_placements=5 + (day_offset // 4),
+            avg_match_score=round(72.0 + random.uniform(-2.0, 4.0), 2),
+            avg_profile_completeness=round(68.0 + random.uniform(-2.0, 5.0), 2),
         )
-        
-        db.session.add(analytics)
-    
+        db.session.add(record)
+
     db.session.commit()
-    print(f"✅ Seeded 30 days of analytics data!")
+    print("Seeded 30 days of platform analytics.")
 
 
 def seed_demo_students():
-    """Seed demo student profiles"""
-    print("\n👥 Seeding Demo Students...")
-    
+    """Upsert demo student profiles with default demo password ('demo123')."""
+    print("\nSeeding Demo Students...")
     demo_students = [
         {
             'user_id': 'student_demo_1',
             'full_name': 'Rahul Sharma',
             'email': 'rahul.sharma@vtu.ac.in',
+            'usn': '1BM22CS101',
             'cgpa': 8.5,
+            'sgpa': 8.7,
             'branch': 'Computer Science',
             'semester': 6,
             'college': 'BMS College of Engineering',
-            'technical_skills': ['Python', 'Java', 'React', 'Node.js', 'MongoDB'],
-            'programming_languages': ['Python', 'Java', 'JavaScript'],
-            'non_technical_skills': ['Leadership', 'Communication', 'Teamwork']
+            'technical_skills': ['Python', 'Java', 'React', 'Node.js', 'MongoDB', 'SQL'],
+            'programming_languages': ['Python', 'Java', 'JavaScript', 'SQL'],
+            'non_technical_skills': ['Leadership', 'Communication', 'Teamwork', 'Problem Solving'],
+            'projects': [
+                {
+                    'name': 'Campus Placement Tracker',
+                    'description': 'Full-stack portal connecting VTU students with placement drives.',
+                    'technologies': ['React', 'Node.js', 'MongoDB'],
+                    'link': 'https://github.com',
+                }
+            ],
+            'certifications': [
+                {'name': 'AWS Cloud Practitioner', 'issuer': 'Amazon Web Services', 'date': '2026'}
+            ],
         },
         {
             'user_id': 'student_demo_2',
             'full_name': 'Priya Patel',
             'email': 'priya.patel@vtu.ac.in',
+            'usn': '1RV22IS042',
             'cgpa': 9.2,
+            'sgpa': 9.4,
             'branch': 'Information Science',
             'semester': 7,
             'college': 'RV College of Engineering',
-            'technical_skills': ['Machine Learning', 'Python', 'TensorFlow', 'Data Analysis'],
+            'technical_skills': ['Machine Learning', 'Python', 'TensorFlow', 'Data Analysis', 'Azure'],
             'programming_languages': ['Python', 'R', 'SQL'],
-            'non_technical_skills': ['Research', 'Problem Solving', 'Presentation']
+            'non_technical_skills': ['Research', 'Problem Solving', 'Presentation Skills'],
+            'projects': [
+                {
+                    'name': 'Resume Skill Extractor NLP',
+                    'description': 'Transformer-based classifier mapping student resumes to job specs.',
+                    'technologies': ['Python', 'Scikit-learn', 'NLP'],
+                    'link': 'https://github.com',
+                }
+            ],
+            'certifications': [],
         },
         {
             'user_id': 'student_demo_3',
             'full_name': 'Arjun Krishnan',
             'email': 'arjun.k@vtu.ac.in',
+            'usn': '1PE22EC018',
             'cgpa': 7.8,
-            'branch': 'Electronics',
+            'sgpa': 8.0,
+            'branch': 'Electronics & Communication',
             'semester': 5,
             'college': 'PES University',
-            'technical_skills': ['C++', 'Embedded Systems', 'IoT', 'Arduino'],
+            'technical_skills': ['C++', 'Git', 'MySQL', 'Docker'],
             'programming_languages': ['C++', 'C', 'Python'],
-            'non_technical_skills': ['Time Management', 'Adaptability']
-        }
+            'non_technical_skills': ['Time Management', 'Adaptability', 'Teamwork'],
+            'projects': [],
+            'certifications': [],
+        },
     ]
-    
+
     for data in demo_students:
-        student = StudentProfileExtended(
-            user_id=data['user_id'],
-            full_name=data['full_name'],
-            email=data['email'],
-            cgpa=data['cgpa'],
-            branch=data['branch'],
-            semester=data['semester'],
-            college=data['college'],
-            profile_views=random.randint(10, 50),
-            applications_sent=random.randint(3, 12),
-            applications_accepted=random.randint(0, 3)
-        )
-        
-        student.technical_skills = json.dumps(data['technical_skills'])
-        student.programming_languages = json.dumps(data['programming_languages'])
-        student.non_technical_skills = json.dumps(data['non_technical_skills'])
-        student.calculate_completeness()
-        
-        db.session.add(student)
-        print(f"  + {data['full_name']}")
-    
+        student = StudentProfileExtended.query.filter_by(user_id=data['user_id']).first()
+        if not student:
+            student = StudentProfileExtended(
+                user_id=data['user_id'],
+                full_name=data['full_name'],
+                email=data['email'],
+                usn=data['usn'],
+                cgpa=data['cgpa'],
+                sgpa=data['sgpa'],
+                branch=data['branch'],
+                semester=data['semester'],
+                college=data['college'],
+                profile_views=random.randint(12, 48),
+            )
+            student.set_password('demo123')
+            student.set_technical_skills(data['technical_skills'])
+            student.set_programming_languages(data['programming_languages'])
+            student.set_non_technical_skills(data['non_technical_skills'])
+            student.set_projects(data['projects'])
+            student.set_certifications(data['certifications'])
+            student.calculate_completeness()
+            db.session.add(student)
+        else:
+            if not student.password_hash:
+                student.set_password('demo123')
+            if not student.usn:
+                student.usn = data['usn']
+            if not student.sgpa:
+                student.sgpa = data['sgpa']
+
     db.session.commit()
-    print(f"✅ Seeded {len(demo_students)} demo students!")
+    print(f"Demo students ready ({StudentProfileExtended.query.count()} total).")
+
+
+def seed_demo_applications():
+    """Seed realistic applications for student_demo_1 if none exist."""
+    if Application.query.count() > 0:
+        return
+    student = StudentProfileExtended.query.filter_by(user_id='student_demo_1').first()
+    companies = Company.query.limit(3).all()
+    if not student or not companies:
+        return
+
+    statuses = ['shortlisted', 'viewed', 'applied']
+    scores = [89.4, 84.2, 76.8]
+    for company, status, score in zip(companies, statuses, scores):
+        app_obj = Application(
+            student_id=student.user_id,
+            company_id=company.id,
+            status=status,
+            match_score=score,
+            notes='Submitted through SkillZen AI matching portal.',
+            viewed_at=utc_now() if status != 'applied' else None,
+        )
+        db.session.add(app_obj)
+        company.application_count = (company.application_count or 0) + 1
+    student.applications_sent = len(companies)
+    db.session.commit()
+    print("Seeded demo applications.")
+
+
+def seed_all():
+    seed_skill_trends()
+    seed_learning_paths()
+    seed_demo_students()
+    seed_demo_applications()
+    AnalyticsEngine.update_skill_trends()
+    seed_platform_analytics()
 
 
 def main():
-    """Run all seed functions"""
+    app = create_app()
     with app.app_context():
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("  SkillZen AI v2.0 - Advanced Seeding")
-        print("="*70)
-        
-        seed_skill_trends()
-        seed_learning_paths()
-        seed_platform_analytics()
-        seed_demo_students()
-        
-        print("\n" + "="*70)
-        print("  ✅ ALL ADVANCED DATA SEEDED SUCCESSFULLY!")
-        print("="*70 + "\n")
+        print("=" * 70)
+        seed_all()
+        print("\n" + "=" * 70)
+        print("  ALL ADVANCED DATA READY")
+        print("=" * 70 + "\n")
 
 
 if __name__ == '__main__':

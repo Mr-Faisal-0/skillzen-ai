@@ -1,29 +1,47 @@
-# SkillZen AI
+# SkillZen AI v2.0
 
-Flask app for internship recommendations, student profiles, company management,
-skill trends, and learning paths.
+Flask web application for VTU student internship recommendations, skill-gap analysis, student profiles & resume parsing, learning paths, application tracking, and placement analytics.
 
-## Run locally
+## Key Features
+
+- **Unified Login Port (`/login`):** Single sign-in page for both students (Email or VTU USN) and administrators (Username/Email). Student logins route directly to `/student-dashboard`; admin credentials route directly to the `/admin` placement console (no public admin toggle in the navbar).
+- **Student Dashboard (`/student-dashboard`):** Personalized KPIs, profile completeness tracking, top AI internship matches with 1-click **Apply & Track**, application pipeline chart, and recommended skill roadmaps.
+- **Hybrid AI Internship Matcher (`/student`):** Normalized skill-alias matching (`ReactJS` → `React`, `cpp` → `C++`, etc.), corpus-wide TF-IDF cosine similarity (or optional BERT embeddings via `USE_BERT=true`), CGPA/SGPA eligibility checks, stipend/location/search filters, Chart.js radar score breakdowns, and an interactive **What-If Skill Simulator**.
+- **Student Profile & Resume Parsing (`/profile`):** 18-field profile completeness tracker, project/certification CRUD, avatar upload, and PDF resume upload with automatic skill detection.
+- **Application Pipeline (`/applications`, `/admin`):** Student application tracking with personal notes and withdrawal support, plus an admin console for company CRUD, CSV bulk import, and application status reviews.
+- **Skill Trends & Interactive Roadmaps (`/skill-trends`, `/learning-paths`, `/dashboard`):** Demand vs. student supply charts, 10 curated learning paths with step-by-step progress persistence, and multi-theme glassmorphism UI.
+
+## Run Locally
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python seed_data.py
+python seed_advanced.py
 python run.py
 ```
 
-Open <http://localhost:5001>. `run.py` uses port 5001 by default because macOS
-may reserve port 5000 for AirPlay Receiver. To choose another port, use
-`PORT=5002 python run.py`.
+Open <http://localhost:5001>. (`run.py` defaults to port `5001` to avoid macOS AirPlay Receiver on `5000`; override with `PORT=5002 python run.py`.)
 
-## Free hosting on Render
+* Demo Student login (after `python seed_advanced.py`): `rahul.sharma@vtu.ac.in` / `demo123` (or click **Quick Demo Student Sign-In**).
+* Admin login: configure `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` (never commit `.env`), or use `python manage.py`.
 
-This project includes `render.yaml` for a free Render web service. Push this
-repository to GitHub, then in Render choose **New → Blueprint** and connect the
-repository. Render will ask for `ADMIN_PASSWORD`; enter it in Render's setup
-form. Passwords and `.env` values do not belong in Git.
+## Run Tests
 
-The free web service sleeps after 15 minutes without traffic and its local
-SQLite files are temporary. This setup is suitable for a demo; records created
-on the hosted app can be lost when the service restarts or redeploys. Durable
-data requires a persistent database, which may not remain free indefinitely.
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+## Deployments
+
+### Full-Stack Hosting on Render (`render.yaml`)
+
+1. Push this repository to GitHub.
+2. In Render, choose **New → Blueprint** and connect the repository.
+3. Render automatically runs `python seed_data.py && python seed_advanced.py && gunicorn --bind 0.0.0.0:$PORT main:app`.
+4. Set `ADMIN_PASSWORD` in Render's environment form. Note that Render's free tier sleeps after inactivity and local SQLite storage resets across deploys; connect a persistent PostgreSQL `DATABASE_URL` for durable production data.
+
+### Static Showcase on GitHub Pages (`docs/` + `.github/workflows/deploy-pages.yml`)
+
+GitHub Pages serves static HTML/CSS/JS only (it cannot run Python/Flask). The `docs/` directory provides an interactive client-side showcase preview of the SkillZen AI matching experience, deployed automatically via `.github/workflows/deploy-pages.yml` when GitHub Pages is set to **Source: GitHub Actions** in repository settings.

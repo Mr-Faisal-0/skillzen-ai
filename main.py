@@ -4,7 +4,7 @@ Alternative to run.py - can be used for production deployment
 """
 
 from app import create_app, db
-from app.models import Admin, Company, StudentProfile
+from app.models import Admin, Company, StudentProfileExtended
 import os
 import sys
 
@@ -21,7 +21,7 @@ def make_shell_context():
         'db': db,
         'Admin': Admin,
         'Company': Company,
-        'StudentProfile': StudentProfile
+        'StudentProfileExtended': StudentProfileExtended
     }
 
 
@@ -38,11 +38,13 @@ def init_db():
 @app.cli.command()
 def seed_db():
     """
-    Seed database with sample data
+    Seed database with sample companies and v2.0 data
     Usage: flask seed-db
     """
     from seed_data import seed_database
+    from seed_advanced import seed_all
     seed_database()
+    seed_all()
     print("✅ Database seeded successfully!")
 
 
@@ -106,7 +108,7 @@ def test():
     Usage: flask test
     """
     import subprocess
-    result = subprocess.run(['python', 'test_api.py'])
+    result = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-v'])
     sys.exit(result.returncode)
 
 

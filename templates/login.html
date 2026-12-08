@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Login - SkillZen AI{% endblock %}
+
+{% block extra_css %}
+<style>
+  .auth-wrapper {
+    min-height: calc(100vh - 200px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 1.25rem;
+  }
+
+  .auth-card {
+    max-width: 540px;
+    width: 100%;
+    background: var(--glass-bg-primary);
+    backdrop-filter: blur(22px);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    padding: 2.25rem;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.35rem;
+    background: var(--glass-bg-secondary);
+    border-radius: 14px;
+    margin-bottom: 1.75rem;
+  }
+
+  .auth-tab {
+    padding: 0.7rem 1rem;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-weight: 600;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .auth-tab.active {
+    background: var(--gradient-primary);
+    color: #ffffff;
+    box-shadow: 0 4px 14px var(--accent-glow);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card fade-in">
+    <div class="text-center mb-3">
+      <div style="width: 64px; height: 64px; border-radius: 18px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: #fff; font-size: 1.75rem;">
+        <i class="fas fa-lock"></i>
+      </div>
+      <h2>Sign In to SkillZen AI</h2>
+      <p style="margin: 0;">Access your Student Dashboard, saved resume &amp; applications—or enter admin credentials to manage the placement portal.</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" data-auth-tab="login">Sign In</button>
+      <button type="button" class="auth-tab" data-auth-tab="register">Student Sign Up</button>
+    </div>
+
+    <!-- Unified Login Form (Student or Admin based on credentials) -->
+    <form id="unified-login-form">
+      <div class="form-group">
+        <label class="form-label">Email, VTU USN, or Username</label>
+        <input type="text" id="login-identifier" class="form-input" placeholder="e.g. rahul.sharma@vtu.ac.in or 1BM22CS101" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="login-password" class="form-input" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        <i class="fas fa-sign-in-alt"></i> Sign In
+      </button>
+
+      <div style="margin-top: 1rem; text-align: center;">
+        <button type="button" class="btn btn-glass" id="demo-login-btn" style="width: 100%;">
+          <i class="fas fa-bolt"></i> Quick Demo Student Sign-In (Rahul Sharma)
+        </button>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.5rem;">
+          Demo student: <code>rahul.sharma@vtu.ac.in</code> / <code>demo123</code>
+        </div>
+      </div>
+    </form>
+
+    <!-- Student Registration Form -->
+    <form id="student-register-form" class="hidden">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" id="reg-name" class="form-input" placeholder="Aarav Kumar" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">VTU USN</label>
+          <input type="text" id="reg-usn" class="form-input" placeholder="1BM22CS001">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input type="email" id="reg-email" class="form-input" placeholder="you@vtu.ac.in" required>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+        <div class="form-group">
+          <label class="form-label">Branch</label>
+          <input type="text" id="reg-branch" class="form-input" placeholder="Computer Science">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Semester</label>
+          <input type="number" id="reg-semester" class="form-input" min="1" max="8" value="6">
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.85rem;">
+        <div class="form-group">
+          <label class="form-label">College</label>
+          <input type="text" id="reg-college" class="form-input" placeholder="VTU Affiliated College">
+        </div>
+        <div class="form-group">
+          <label class="form-label">CGPA *</label>
+          <input type="number" id="reg-cgpa" class="form-input" min="0" max="10" step="0.01" value="8.0" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password * (min 6 chars)</label>
+        <input type="password" id="reg-password" class="form-input" minlength="6" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        <i class="fas fa-user-plus"></i> Create Student Account
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const rawNext = params.get('next');
+    const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
+
+    const loginForm = document.getElementById('unified-login-form');
+    const regForm = document.getElementById('student-register-form');
+
+    document.querySelectorAll('.auth-tab').forEach((tab) => {
+      tab.addEventListener('click', (e) => {
+        document.querySelectorAll('.auth-tab').forEach((t) => t.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        const mode = e.currentTarget.dataset.authTab;
+        loginForm.classList.toggle('hidden', mode !== 'login');
+        regForm.classList.toggle('hidden', mode !== 'register');
+      });
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await window.api.unifiedLogin(
+          document.getElementById('login-identifier').value.trim(),
+          document.getElementById('login-password').value
+        );
+        window.SkillZenUI.toast('Signed in successfully!', 'success');
+        if (res.role === 'admin') {
+          window.location.href = '/admin';
+        } else {
+          window.location.href = safeNext || res.redirect || '/student-dashboard';
+        }
+      } catch (err) {
+        window.SkillZenUI.toast(err.message || 'Invalid credentials', 'error');
+      }
+    });
+
+    document.getElementById('demo-login-btn')?.addEventListener('click', async () => {
+      try {
+        await window.api.demoLoginStudent();
+        window.SkillZenUI.toast('Signed in as Rahul Sharma (Demo)', 'success');
+        window.location.href = safeNext || '/student-dashboard';
+      } catch (err) {
+        window.SkillZenUI.toast(err.message || 'Demo login failed', 'error');
+      }
+    });
+
+    regForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await window.api.registerStudent({
+          full_name: document.getElementById('reg-name').value.trim(),
+          usn: document.getElementById('reg-usn').value.trim(),
+          email: document.getElementById('reg-email').value.trim(),
+          branch: document.getElementById('reg-branch').value.trim(),
+          semester: document.getElementById('reg-semester').value,
+          college: document.getElementById('reg-college').value.trim(),
+          cgpa: parseFloat(document.getElementById('reg-cgpa').value),
+          password: document.getElementById('reg-password').value,
+        });
+        window.SkillZenUI.toast('Account created! Redirecting to your dashboard...', 'success');
+        window.location.href = safeNext || '/student-dashboard';
+      } catch (err) {
+        window.SkillZenUI.toast(err.message || 'Registration failed', 'error');
+      }
+    });
+  });
+</script>
+{% endblock %}

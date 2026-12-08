@@ -1,558 +1,570 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="SkillZen AI Admin Panel - Manage companies and internships">
-  <title>Admin Panel - SkillZen AI</title>
-  
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <!-- Stylesheets -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/glassmorphism.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/animation.css') }}">
+{% extends "base.html" %}
 
-  <style>
-    .admin-container {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 2rem;
-    }
+{% block title %}Admin Portal - SkillZen AI{% endblock %}
 
-    .login-container {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-    }
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<style>
+  .admin-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
 
-    .login-card {
-      max-width: 450px;
-      width: 100%;
-    }
+  .login-container {
+    min-height: calc(100vh - 200px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
 
-    .dashboard-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 2rem;
-      margin-bottom: 3rem;
-    }
+  .login-card {
+    max-width: 440px;
+    width: 100%;
+  }
 
-    .stat-card {
-      background: var(--glass-bg-primary);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-lg);
-      padding: 2rem;
-      text-align: center;
-    }
+  .admin-tabs {
+    display: flex;
+    gap: 0.65rem;
+    margin-bottom: 1.5rem;
+  }
 
-    .stat-number {
-      font-size: 3rem;
-      font-weight: 800;
-      background: var(--gradient-primary);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin: 1rem 0;
-    }
+  .admin-tab {
+    padding: 0.65rem 1.25rem;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-bg-primary);
+    color: var(--text-secondary);
+    font-weight: 600;
+    cursor: pointer;
+  }
 
-    .company-table {
-      width: 100%;
-      background: var(--glass-bg-primary);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-    }
+  .admin-tab.active {
+    background: var(--gradient-primary);
+    color: #ffffff;
+    border-color: transparent;
+  }
 
-    .company-table th,
-    .company-table td {
-      padding: 1rem;
-      text-align: left;
-      border-bottom: 1px solid var(--glass-border);
-    }
+  .company-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
 
-    .company-table th {
-      background: var(--glass-bg-secondary);
-      font-weight: 600;
-      color: var(--text-primary);
-    }
+  .company-table th,
+  .company-table td {
+    padding: 0.9rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--glass-border);
+  }
 
-    .company-table tr:hover {
-      background: var(--glass-bg-secondary);
-    }
+  .company-table th {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
 
-    .modal {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.7);
-      backdrop-filter: blur(10px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 9999;
-      padding: 2rem;
-    }
+  .company-table tbody tr:hover {
+    background: var(--glass-bg-secondary);
+  }
+</style>
+{% endblock %}
 
-    .modal-content {
-      background: var(--glass-bg-primary);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: var(--radius-lg);
-      padding: 2rem;
-      max-width: 600px;
-      width: 100%;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .action-btn {
-      padding: 0.5rem 1rem;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      transition: all 0.2s ease;
-      margin: 0 0.25rem;
-    }
-
-    .action-btn.edit {
-      background: rgba(79, 172, 254, 0.2);
-      color: #4facfe;
-    }
-
-    .action-btn.delete {
-      background: rgba(245, 87, 108, 0.2);
-      color: #f5576c;
-    }
-
-    .action-btn:hover {
-      transform: translateY(-2px);
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Login View -->
-  <div id="login-view" class="login-container">
-    <div class="login-card glass-card glass-card-lg fade-in">
-      <div class="text-center">
-        <div style="width: 80px; height: 80px; background: var(--gradient-primary); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 1.5rem;">🔐</div>
-        <h2>Admin Login</h2>
-        <p style="color: var(--text-secondary); margin-bottom: 2rem;">
-          Access the admin dashboard
-        </p>
+{% block content %}
+<!-- Login View -->
+<div id="login-view" class="login-container">
+  <div class="login-card glass-card fade-in">
+    <div class="text-center mb-3">
+      <div style="width: 70px; height: 70px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1rem; color: #fff;">
+        <i class="fas fa-shield-alt"></i>
       </div>
+      <h2>Admin Portal</h2>
+      <p>Sign in with placement administrator credentials</p>
+    </div>
 
-      <form id="login-form">
-        <div class="form-group">
-          <label class="form-label">Username</label>
-          <input type="text" id="username" class="form-input" placeholder="Enter username" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Password</label>
-          <input type="password" id="password" class="form-input" placeholder="Enter password" required>
-        </div>
-
-        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
-          Login
-        </button>
-      </form>
-
-      <div class="text-center" style="margin-top: 2rem;">
-        <a href="/" style="color: var(--text-muted); text-decoration: none;">← Back to Home</a>
+    <form id="login-form">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" id="username" class="form-input" placeholder="Admin" required>
       </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="password" class="form-input" placeholder="Enter password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">
+        <i class="fas fa-sign-in-alt"></i> Sign In
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Dashboard View -->
+<div id="dashboard-view" class="admin-container hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+    <div>
+      <h1 class="dashboard-title">Placement Admin Console</h1>
+      <p class="dashboard-subtitle">Signed in as <strong id="admin-username">Admin</strong></p>
+    </div>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <button type="button" class="btn btn-glass btn-sm" id="sync-trends-btn">
+        <i class="fas fa-sync"></i> Sync Skill Trends
+      </button>
+      <button type="button" class="btn btn-glass btn-sm" id="import-csv-btn">
+        <i class="fas fa-file-csv"></i> Import CSV
+      </button>
+      <button type="button" class="btn btn-danger btn-sm" id="logout-btn">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
     </div>
   </div>
 
-  <!-- Dashboard View -->
-  <div id="dashboard-view" class="hidden">
-    <!-- Header -->
-    <header style="padding: 1.5rem; background: var(--glass-bg-primary); backdrop-filter: blur(20px); border-bottom: 1px solid var(--glass-border);">
-      <div class="container" style="max-width: 1400px; display: flex; justify-content: space-between; align-items: center;">
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <div style="width: 40px; height: 40px; background: var(--gradient-primary); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">🎯</div>
-          <span style="font-weight: 700; font-size: 1.2rem;">SkillZen AI Admin</span>
-        </div>
-        <div style="display: flex; gap: 1rem; align-items: center;">
-          <span style="color: var(--text-muted);" id="admin-username"></span>
-          <button class="btn btn-glass" id="logout-btn" style="padding: 0.5rem 1.5rem;">Logout</button>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Content -->
-    <main class="admin-container">
-      <!-- Statistics -->
-      <div class="dashboard-grid fade-in">
-        <div class="stat-card glass-gradient-purple">
-          <div style="font-size: 2rem;">📊</div>
-          <div class="stat-number" id="total-companies">0</div>
-          <div style="color: var(--text-secondary);">Total Companies</div>
-        </div>
-
-        <div class="stat-card glass-gradient-pink">
-          <div style="font-size: 2rem;">✅</div>
-          <div class="stat-number" id="active-companies">0</div>
-          <div style="color: var(--text-secondary);">Active Companies</div>
-        </div>
-
-        <div class="stat-card glass-gradient-blue">
-          <div style="font-size: 2rem;">🎓</div>
-          <div class="stat-number" id="vtu-approved">0</div>
-          <div style="color: var(--text-secondary);">VTU Approved</div>
-        </div>
-      </div>
-
-      <!-- Actions -->
-      <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
-        <h2>Company Management</h2>
-        <button class="btn btn-primary" id="add-company-btn">
-          ➕ Add New Company
-        </button>
-      </div>
-
-      <!-- Companies Table -->
-      <div class="glass-card" style="overflow-x: auto;">
-        <table class="company-table">
-          <thead>
-            <tr>
-              <th>Company Name</th>
-              <th>Location</th>
-              <th>Min CGPA</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="companies-tbody">
-            <tr>
-              <td colspan="5" class="text-center" style="padding: 3rem;">
-                <div class="spinner" style="margin: 0 auto;"></div>
-                <div style="margin-top: 1rem; color: var(--text-muted);">Loading companies...</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </main>
+  <!-- Stats -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-icon"><i class="fas fa-building"></i></div>
+      <div class="kpi-value" id="total-companies" style="margin-top: 0.75rem;">0</div>
+      <div class="kpi-label">Total Companies</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon"><i class="fas fa-check-circle"></i></div>
+      <div class="kpi-value" id="active-companies" style="margin-top: 0.75rem;">0</div>
+      <div class="kpi-label">Active Companies</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon"><i class="fas fa-graduation-cap"></i></div>
+      <div class="kpi-value" id="vtu-approved" style="margin-top: 0.75rem;">0</div>
+      <div class="kpi-label">VTU Approved</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon"><i class="fas fa-file-signature"></i></div>
+      <div class="kpi-value" id="total-admin-apps" style="margin-top: 0.75rem;">0</div>
+      <div class="kpi-label">Student Applications</div>
+    </div>
   </div>
 
-  <!-- Add/Edit Company Modal -->
-  <div id="company-modal" class="modal hidden">
-    <div class="modal-content">
-      <h3 id="modal-title">Add New Company</h3>
-      <form id="company-form">
-        <div class="form-group">
-          <label class="form-label">Company Name *</label>
-          <input type="text" id="company-name" class="form-input" required>
-        </div>
+  <!-- Tabs -->
+  <div class="admin-tabs">
+    <button type="button" class="admin-tab active" data-admin-tab="companies">Companies</button>
+    <button type="button" class="admin-tab" data-admin-tab="applications">Student Applications</button>
+  </div>
 
-        <div class="form-group">
-          <label class="form-label">Description</label>
-          <textarea id="company-description" class="form-input" rows="3" style="resize: vertical;"></textarea>
-        </div>
+  <!-- Companies Panel -->
+  <div id="admin-companies-panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2 style="margin: 0;">Company Directory</h2>
+      <button type="button" class="btn btn-primary btn-sm" id="add-company-btn">
+        <i class="fas fa-plus"></i> Add Company
+      </button>
+    </div>
+    <div class="glass-card glass-card-sm" style="overflow-x: auto;">
+      <table class="company-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Location</th>
+            <th>Min CGPA</th>
+            <th>Stipend</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="companies-tbody"></tbody>
+      </table>
+    </div>
+  </div>
 
+  <!-- Applications Panel -->
+  <div id="admin-applications-panel" class="hidden">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+      <h2 style="margin: 0;">Review Student Applications</h2>
+      <select id="admin-app-status-filter" class="control-select">
+        <option value="all">All Statuses</option>
+        <option value="applied">Applied</option>
+        <option value="viewed">Viewed</option>
+        <option value="shortlisted">Shortlisted</option>
+        <option value="interview">Interview</option>
+        <option value="accepted">Accepted</option>
+        <option value="rejected">Rejected</option>
+      </select>
+    </div>
+    <div class="glass-card glass-card-sm" style="overflow-x: auto;">
+      <table class="company-table">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>CGPA</th>
+            <th>Company</th>
+            <th>Match</th>
+            <th>Status</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody id="admin-apps-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Company Modal -->
+<div id="company-modal" class="sz-modal-backdrop hidden">
+  <div class="sz-modal">
+    <h3 id="modal-title" style="margin-bottom: 1.25rem;">Add New Company</h3>
+    <form id="company-form">
+      <div class="form-group">
+        <label class="form-label">Company Name *</label>
+        <input type="text" id="company-name" class="form-input" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea id="company-description" class="form-input" rows="2"></textarea>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
         <div class="form-group">
           <label class="form-label">Location</label>
-          <input type="text" id="company-location" class="form-input" placeholder="e.g., Bangalore, Karnataka">
+          <input type="text" id="company-location" class="form-input" placeholder="Bangalore, Karnataka">
         </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-          <div class="form-group">
-            <label class="form-label">Email</label>
-            <input type="email" id="company-email" class="form-input">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Phone</label>
-            <input type="text" id="company-phone" class="form-input">
-          </div>
-        </div>
-
         <div class="form-group">
           <label class="form-label">Website</label>
-          <input type="url" id="company-website" class="form-input">
+          <input type="url" id="company-website" class="form-input" placeholder="https://company.com">
         </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-          <div class="form-group">
-            <label class="form-label">Min CGPA</label>
-            <input type="number" id="company-min-cgpa" class="form-input" min="0" max="10" step="0.1" value="6.0">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Min SGPA</label>
-            <input type="number" id="company-min-sgpa" class="form-input" min="0" max="10" step="0.1" value="6.0">
-          </div>
-        </div>
-
         <div class="form-group">
-          <label class="form-label">Technical Skills (comma-separated)</label>
-          <textarea id="company-tech-skills" class="form-input" rows="2" placeholder="Python, Java, React, AWS"></textarea>
+          <label class="form-label">Email</label>
+          <input type="email" id="company-email" class="form-input">
         </div>
-
         <div class="form-group">
-          <label class="form-label">Programming Languages (comma-separated)</label>
-          <textarea id="company-languages" class="form-input" rows="2" placeholder="Python, Java, JavaScript"></textarea>
+          <label class="form-label">Phone</label>
+          <input type="text" id="company-phone" class="form-input">
         </div>
-
-        <div style="display: flex; gap: 1rem; margin-top: 2rem;">
-          <button type="button" class="btn btn-glass" id="cancel-modal-btn" style="flex: 1;">Cancel</button>
-          <button type="submit" class="btn btn-primary" style="flex: 1;">Save Company</button>
+        <div class="form-group">
+          <label class="form-label">Min CGPA</label>
+          <input type="number" id="company-min-cgpa" class="form-input" min="0" max="10" step="0.1" value="6.0">
         </div>
-      </form>
-    </div>
+        <div class="form-group">
+          <label class="form-label">Min SGPA</label>
+          <input type="number" id="company-min-sgpa" class="form-input" min="0" max="10" step="0.1" value="6.0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Internship Duration</label>
+          <input type="text" id="company-duration" class="form-input" placeholder="6 months">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Stipend Range</label>
+          <input type="text" id="company-stipend" class="form-input" placeholder="15,000 - 20,000">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Technical Skills (comma-separated)</label>
+        <input type="text" id="company-tech-skills" class="form-input" placeholder="Python, Java, React, AWS">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Programming Languages (comma-separated)</label>
+        <input type="text" id="company-languages" class="form-input" placeholder="Python, Java, JavaScript">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Soft / Non-Technical Skills (comma-separated)</label>
+        <input type="text" id="company-soft-skills" class="form-input" placeholder="Communication, Teamwork">
+      </div>
+      <div style="display: flex; gap: 1.5rem; margin-bottom: 1.25rem;">
+        <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+          <input type="checkbox" id="company-is-active" checked> Active Listing
+        </label>
+        <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+          <input type="checkbox" id="company-vtu-approved" checked> VTU Approved
+        </label>
+      </div>
+      <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+        <button type="button" class="btn btn-glass" id="cancel-modal-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Company</button>
+      </div>
+    </form>
   </div>
+</div>
+{% endblock %}
 
-  <!-- Scripts -->
-  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+{% block extra_js %}
+<script>
+class AdminPanel {
+  constructor() {
+    this.currentCompanyId = null;
+    this.companies = [];
+    this.applications = [];
+    this.init();
+  }
 
-  <script>
-    // Admin Panel Logic
-    class AdminPanel {
-      constructor() {
-        this.currentCompanyId = null;
-        this.companies = [];
-        this.init();
+  async init() {
+    try {
+      const auth = await window.api.checkAuth();
+      if (auth.authenticated) this.showDashboard(auth.admin);
+    } catch (_) {}
+    this.setupEventListeners();
+  }
+
+  setupEventListeners() {
+    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await window.api.login(
+          document.getElementById('username').value.trim(),
+          document.getElementById('password').value
+        );
+        this.showDashboard(res.admin);
+        window.SkillZenUI.toast('Signed in as Admin', 'success');
+      } catch (err) {
+        window.SkillZenUI.toast(err.message || 'Invalid credentials', 'error');
       }
+    });
 
-      async init() {
-        // Check if already logged in
-        const auth = await window.api.checkAuth();
-        if (auth.authenticated) {
-          this.showDashboard(auth.admin);
-        }
+    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      await window.api.logout();
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      window.SkillZenUI.toast('Logged out', 'info');
+    });
 
-        // Setup event listeners
-        this.setupEventListeners();
+    document.getElementById('add-company-btn')?.addEventListener('click', () => this.showCompanyModal());
+    document.getElementById('cancel-modal-btn')?.addEventListener('click', () => this.hideCompanyModal());
+    document.getElementById('company-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.saveCompany();
+    });
+
+    document.getElementById('sync-trends-btn')?.addEventListener('click', async () => {
+      try {
+        await window.api.refreshSkillTrends();
+        window.SkillZenUI.toast('Skill trends synchronized!', 'success');
+      } catch (err) {
+        window.SkillZenUI.toast(err.message, 'error');
       }
+    });
 
-      setupEventListeners() {
-        // Login form
-        document.getElementById('login-form').addEventListener('submit', (e) => {
-          e.preventDefault();
-          this.handleLogin();
-        });
+    document.getElementById('import-csv-btn')?.addEventListener('click', () => this.triggerCsvImport());
 
-        // Logout
-        document.getElementById('logout-btn')?.addEventListener('click', () => {
-          this.handleLogout();
-        });
+    document.querySelectorAll('.admin-tab').forEach((tab) => {
+      tab.addEventListener('click', (e) => {
+        document.querySelectorAll('.admin-tab').forEach((t) => t.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        const target = e.currentTarget.dataset.adminTab;
+        document.getElementById('admin-companies-panel').classList.toggle('hidden', target !== 'companies');
+        document.getElementById('admin-applications-panel').classList.toggle('hidden', target !== 'applications');
+      });
+    });
 
-        // Add company
-        document.getElementById('add-company-btn')?.addEventListener('click', () => {
-          this.showCompanyModal();
-        });
+    document.getElementById('admin-app-status-filter')?.addEventListener('change', (e) => {
+      this.loadApplications(e.target.value);
+    });
+  }
 
-        // Cancel modal
-        document.getElementById('cancel-modal-btn').addEventListener('click', () => {
-          this.hideCompanyModal();
-        });
+  async showDashboard(admin) {
+    document.getElementById('login-view').classList.add('hidden');
+    document.getElementById('dashboard-view').classList.remove('hidden');
+    document.getElementById('admin-username').textContent = admin.username;
+    await Promise.all([this.loadCompanies(), this.loadApplications('all')]);
+  }
 
-        // Company form
-        document.getElementById('company-form').addEventListener('submit', (e) => {
-          e.preventDefault();
-          this.saveCompany();
-        });
-      }
+  async loadCompanies() {
+    try {
+      const res = await window.api.getCompanies();
+      this.companies = res.companies || [];
+      document.getElementById('total-companies').textContent = this.companies.length;
+      document.getElementById('active-companies').textContent = this.companies.filter((c) => c.is_active).length;
+      document.getElementById('vtu-approved').textContent = this.companies.filter((c) => c.vtu_approved).length;
+      this.renderCompaniesTable();
+    } catch (_) {
+      window.SkillZenUI.toast('Failed to load companies', 'error');
+    }
+  }
 
-      async handleLogin() {
-        const username = document.getElementById('username').value;
-        const password = document.getElementById('password').value;
+  renderCompaniesTable() {
+    const tbody = document.getElementById('companies-tbody');
+    const { escapeHtml } = window.SkillZenUI;
+    if (!this.companies.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center">No companies found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = this.companies
+      .map(
+        (c) => `
+      <tr>
+        <td style="font-weight: 600;">${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.location || 'N/A')}</td>
+        <td>${c.min_cgpa}</td>
+        <td>${escapeHtml(c.stipend_range || 'Negotiable')}</td>
+        <td>
+          <span class="skill-badge ${c.is_active ? 'matched' : 'missing'}">${c.is_active ? 'Active' : 'Inactive'}</span>
+          ${c.vtu_approved ? '<span class="skill-badge matched">VTU</span>' : ''}
+        </td>
+        <td>
+          <button type="button" class="btn btn-glass btn-sm" onclick="adminPanel.editCompany(${c.id})">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="adminPanel.deleteCompany(${c.id})">Delete</button>
+        </td>
+      </tr>
+    `
+      )
+      .join('');
+  }
 
-        try {
-          const response = await window.api.login(username, password);
-          this.showDashboard(response.admin);
-          this.showNotification('Login successful!', 'success');
-        } catch (error) {
-          this.showNotification('Invalid credentials', 'error');
-        }
-      }
+  async loadApplications(status = 'all') {
+    try {
+      const res = await window.api.getAdminApplications(status);
+      this.applications = res.applications || [];
+      document.getElementById('total-admin-apps').textContent = this.applications.length;
+      this.renderApplicationsTable();
+    } catch (_) {}
+  }
 
-      async handleLogout() {
-        try {
-          await window.api.logout();
-          document.getElementById('dashboard-view').classList.add('hidden');
-          document.getElementById('login-view').classList.remove('hidden');
-          this.showNotification('Logged out successfully', 'success');
-        } catch (error) {
-          console.error('Logout error:', error);
-        }
-      }
-
-      async showDashboard(admin) {
-        document.getElementById('login-view').classList.add('hidden');
-        document.getElementById('dashboard-view').classList.remove('hidden');
-        document.getElementById('admin-username').textContent = admin.username;
-
-        await this.loadCompanies();
-      }
-
-      async loadCompanies() {
-        try {
-          const response = await window.api.getCompanies();
-          this.companies = response.companies;
-          
-          // Update stats
-          document.getElementById('total-companies').textContent = this.companies.length;
-          document.getElementById('active-companies').textContent = this.companies.filter(c => c.is_active).length;
-          document.getElementById('vtu-approved').textContent = this.companies.filter(c => c.vtu_approved).length;
-
-          // Render table
-          this.renderCompaniesTable();
-        } catch (error) {
-          console.error('Failed to load companies:', error);
-        }
-      }
-
-      renderCompaniesTable() {
-        const tbody = document.getElementById('companies-tbody');
-        
-        if (this.companies.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="text-center" style="padding: 3rem; color: var(--text-muted);">No companies found</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = this.companies.map(company => `
-          <tr>
-            <td style="font-weight: 600;">${company.name}</td>
-            <td>${company.location || 'N/A'}</td>
-            <td>${company.min_cgpa}</td>
-            <td>
-              <span style="padding: 0.25rem 0.75rem; border-radius: 12px; font-size: 0.85rem; background: ${company.is_active ? 'rgba(79, 172, 254, 0.2)' : 'rgba(245, 87, 108, 0.2)'}; color: ${company.is_active ? '#4facfe' : '#f5576c'};">
-                ${company.is_active ? 'Active' : 'Inactive'}
-              </span>
-            </td>
-            <td>
-              <button class="action-btn edit" onclick="adminPanel.editCompany(${company.id})">Edit</button>
-              <button class="action-btn delete" onclick="adminPanel.deleteCompany(${company.id})">Delete</button>
-            </td>
-          </tr>
-        `).join('');
-      }
-
-      showCompanyModal(company = null) {
-        this.currentCompanyId = company?.id || null;
-        document.getElementById('modal-title').textContent = company ? 'Edit Company' : 'Add New Company';
-        
-        if (company) {
-          document.getElementById('company-name').value = company.name;
-          document.getElementById('company-description').value = company.description || '';
-          document.getElementById('company-location').value = company.location || '';
-          document.getElementById('company-email').value = company.email || '';
-          document.getElementById('company-phone').value = company.phone || '';
-          document.getElementById('company-website').value = company.website || '';
-          document.getElementById('company-min-cgpa').value = company.min_cgpa;
-          document.getElementById('company-min-sgpa').value = company.min_sgpa;
-          document.getElementById('company-tech-skills').value = company.technical_skills.join(', ');
-          document.getElementById('company-languages').value = company.programming_languages.join(', ');
-        } else {
-          document.getElementById('company-form').reset();
-        }
-
-        document.getElementById('company-modal').classList.remove('hidden');
-      }
-
-      hideCompanyModal() {
-        document.getElementById('company-modal').classList.add('hidden');
-        this.currentCompanyId = null;
-      }
-
-      async saveCompany() {
-        const data = {
-          name: document.getElementById('company-name').value,
-          description: document.getElementById('company-description').value,
-          location: document.getElementById('company-location').value,
-          email: document.getElementById('company-email').value,
-          phone: document.getElementById('company-phone').value,
-          website: document.getElementById('company-website').value,
-          min_cgpa: parseFloat(document.getElementById('company-min-cgpa').value),
-          min_sgpa: parseFloat(document.getElementById('company-min-sgpa').value),
-          technical_skills: document.getElementById('company-tech-skills').value.split(',').map(s => s.trim()).filter(Boolean),
-          programming_languages: document.getElementById('company-languages').value.split(',').map(s => s.trim()).filter(Boolean),
-        };
-
-        try {
-          if (this.currentCompanyId) {
-            await window.api.updateCompany(this.currentCompanyId, data);
-            this.showNotification('Company updated successfully!', 'success');
-          } else {
-            await window.api.addCompany(data);
-            this.showNotification('Company added successfully!', 'success');
-          }
-          
-          this.hideCompanyModal();
-          await this.loadCompanies();
-        } catch (error) {
-          this.showNotification('Failed to save company', 'error');
-        }
-      }
-
-      editCompany(id) {
-        const company = this.companies.find(c => c.id === id);
-        if (company) {
-          this.showCompanyModal(company);
-        }
-      }
-
-      async deleteCompany(id) {
-        if (!confirm('Are you sure you want to delete this company?')) {
-          return;
-        }
-
-        try {
-          await window.api.deleteCompany(id);
-          this.showNotification('Company deleted successfully!', 'success');
-          await this.loadCompanies();
-        } catch (error) {
-          this.showNotification('Failed to delete company', 'error');
-        }
-      }
-
-      showNotification(message, type = 'info') {
-        const notification = document.createElement('div');
-        notification.className = 'slide-in-down';
-        notification.style.cssText = `
-          position: fixed;
-          top: 2rem;
-          right: 2rem;
-          padding: 1rem 2rem;
-          background: var(--glass-bg-primary);
-          backdrop-filter: blur(20px);
-          border: 1px solid var(--glass-border);
-          border-radius: 12px;
-          box-shadow: var(--shadow-lg);
-          z-index: 10000;
-          max-width: 400px;
-        `;
-        
-        const color = type === 'error' ? '#f5576c' : type === 'success' ? '#4facfe' : '#f093fb';
-        notification.style.borderLeft = `4px solid ${color}`;
-        notification.textContent = message;
-        
-        document.body.appendChild(notification);
-        
-        setTimeout(() => {
-          notification.classList.add('fade-out');
-          setTimeout(() => notification.remove(), 500);
-        }, 3000);
-      }
+  renderApplicationsTable() {
+    const tbody = document.getElementById('admin-apps-tbody');
+    if (!tbody) return;
+    const { escapeHtml } = window.SkillZenUI;
+    if (!this.applications.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center">No applications found</td></tr>';
+      return;
     }
 
-    // Initialize admin panel
-    const adminPanel = new AdminPanel();
-    window.adminPanel = adminPanel;
-  </script>
-</body>
-</html>
+    const statuses = ['applied', 'viewed', 'shortlisted', 'interview', 'accepted', 'rejected'];
+    tbody.innerHTML = this.applications
+      .map(
+        (a) => `
+      <tr>
+        <td>
+          <div style="font-weight: 600;">${escapeHtml(a.student?.full_name || a.student_id)}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(a.student?.usn || a.student?.email || '')}</div>
+        </td>
+        <td>${a.student?.cgpa ?? '-'}</td>
+        <td>${escapeHtml(a.company?.name || '')}</td>
+        <td>${a.match_score != null ? Number(a.match_score).toFixed(1) + '%' : '-'}</td>
+        <td>
+          <select class="control-select" id="app-status-${a.id}">
+            ${statuses.map((s) => `<option value="${s}" ${a.status === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}
+          </select>
+        </td>
+        <td>
+          <button type="button" class="btn btn-primary btn-sm" onclick="adminPanel.saveApplicationStatus(${a.id})">Save</button>
+        </td>
+      </tr>
+    `
+      )
+      .join('');
+  }
+
+  async saveApplicationStatus(appId) {
+    const select = document.getElementById(`app-status-${appId}`);
+    if (!select) return;
+    try {
+      await window.api.updateApplicationStatus(appId, select.value);
+      window.SkillZenUI.toast('Application status updated!', 'success');
+    } catch (err) {
+      window.SkillZenUI.toast(err.message, 'error');
+    }
+  }
+
+  showCompanyModal(company = null) {
+    this.currentCompanyId = company?.id || null;
+    document.getElementById('modal-title').textContent = company ? 'Edit Company' : 'Add New Company';
+    document.getElementById('company-name').value = company?.name || '';
+    document.getElementById('company-description').value = company?.description || '';
+    document.getElementById('company-location').value = company?.location || '';
+    document.getElementById('company-email').value = company?.email || '';
+    document.getElementById('company-phone').value = company?.phone || '';
+    document.getElementById('company-website').value = company?.website || '';
+    document.getElementById('company-min-cgpa').value = company?.min_cgpa ?? 6.0;
+    document.getElementById('company-min-sgpa').value = company?.min_sgpa ?? 6.0;
+    document.getElementById('company-duration').value = company?.duration || '';
+    document.getElementById('company-stipend').value = company?.stipend_range || '';
+    document.getElementById('company-tech-skills').value = (company?.technical_skills || []).join(', ');
+    document.getElementById('company-languages').value = (company?.programming_languages || []).join(', ');
+    document.getElementById('company-soft-skills').value = (company?.non_technical_skills || []).join(', ');
+    document.getElementById('company-is-active').checked = company ? Boolean(company.is_active) : true;
+    document.getElementById('company-vtu-approved').checked = company ? Boolean(company.vtu_approved) : true;
+    document.getElementById('company-modal').classList.remove('hidden');
+  }
+
+  hideCompanyModal() {
+    document.getElementById('company-modal').classList.add('hidden');
+    this.currentCompanyId = null;
+  }
+
+  async saveCompany() {
+    const splitCsv = (id) =>
+      document
+        .getElementById(id)
+        .value.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    const payload = {
+      name: document.getElementById('company-name').value.trim(),
+      description: document.getElementById('company-description').value.trim(),
+      location: document.getElementById('company-location').value.trim(),
+      email: document.getElementById('company-email').value.trim(),
+      phone: document.getElementById('company-phone').value.trim(),
+      website: document.getElementById('company-website').value.trim(),
+      min_cgpa: parseFloat(document.getElementById('company-min-cgpa').value),
+      min_sgpa: parseFloat(document.getElementById('company-min-sgpa').value),
+      duration: document.getElementById('company-duration').value.trim(),
+      stipend_range: document.getElementById('company-stipend').value.trim(),
+      technical_skills: splitCsv('company-tech-skills'),
+      programming_languages: splitCsv('company-languages'),
+      non_technical_skills: splitCsv('company-soft-skills'),
+      is_active: document.getElementById('company-is-active').checked,
+      vtu_approved: document.getElementById('company-vtu-approved').checked,
+    };
+
+    try {
+      if (this.currentCompanyId) {
+        await window.api.updateCompany(this.currentCompanyId, payload);
+        window.SkillZenUI.toast('Company updated!', 'success');
+      } else {
+        await window.api.addCompany(payload);
+        window.SkillZenUI.toast('Company added!', 'success');
+      }
+      this.hideCompanyModal();
+      await this.loadCompanies();
+    } catch (err) {
+      window.SkillZenUI.toast(err.message || 'Save failed', 'error');
+    }
+  }
+
+  editCompany(id) {
+    const company = this.companies.find((c) => c.id === id);
+    if (company) this.showCompanyModal(company);
+  }
+
+  async deleteCompany(id) {
+    if (!confirm('Delete this company and its applications?')) return;
+    try {
+      await window.api.deleteCompany(id);
+      window.SkillZenUI.toast('Company deleted', 'info');
+      await this.loadCompanies();
+    } catch (err) {
+      window.SkillZenUI.toast(err.message, 'error');
+    }
+  }
+
+  triggerCsvImport() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await window.api.importCompaniesCsv(fd);
+        window.SkillZenUI.toast(res.message || 'Imported companies!', 'success');
+        await this.loadCompanies();
+      } catch (err) {
+        window.SkillZenUI.toast(err.message || 'CSV import failed', 'error');
+      }
+    };
+    input.click();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  window.adminPanel = new AdminPanel();
+});
+</script>
+{% endblock %}
