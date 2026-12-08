@@ -146,6 +146,7 @@
     const params = new URLSearchParams(window.location.search);
     const rawNext = params.get('next');
     const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
+    const studentNext = safeNext && !safeNext.startsWith('/admin') ? safeNext : null;
 
     const loginForm = document.getElementById('unified-login-form');
     const regForm = document.getElementById('student-register-form');
@@ -171,7 +172,7 @@
         if (res.role === 'admin') {
           window.location.href = '/admin';
         } else {
-          window.location.href = safeNext || res.redirect || '/student-dashboard';
+          window.location.href = studentNext || res.redirect || '/student-dashboard';
         }
       } catch (err) {
         window.SkillZenUI.toast(err.message || 'Invalid credentials', 'error');
@@ -182,7 +183,7 @@
       try {
         await window.api.demoLoginStudent();
         window.SkillZenUI.toast('Signed in as Rahul Sharma (Demo)', 'success');
-        window.location.href = safeNext || '/student-dashboard';
+        window.location.href = studentNext || '/student-dashboard';
       } catch (err) {
         window.SkillZenUI.toast(err.message || 'Demo login failed', 'error');
       }
@@ -202,7 +203,7 @@
           password: document.getElementById('reg-password').value,
         });
         window.SkillZenUI.toast('Account created! Redirecting to your dashboard...', 'success');
-        window.location.href = safeNext || '/student-dashboard';
+        window.location.href = studentNext || '/student-dashboard';
       } catch (err) {
         window.SkillZenUI.toast(err.message || 'Registration failed', 'error');
       }

@@ -1,21 +1,24 @@
 """
 SkillZen AI v2.0 - Advanced AI Engine
-Hybrid Semantic Matching (TF-IDF / optional BERT Sentence Transformers) + Weighted Skill Gap Analysis
+Trained Domain-Ontology TF-IDF / Optional BERT Hybrid Matcher
 """
 
-import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from app.ai_engine import (
+    NON_TECHNICAL_SKILLS_CATALOG,
+    PROGRAMMING_LANGUAGES_CATALOG,
+    SKILL_SYNONYMS,
+    TECHNICAL_SKILL_CATEGORIES,
     SkillZenAI,
     filter_companies,
     format_skill_display,
+    get_domain_tags,
     normalize_skill,
     parse_stipend_min,
 )
 
-# Try to import advanced ML libraries
 try:
     from sentence_transformers import SentenceTransformer
     BERT_AVAILABLE = True
@@ -24,11 +27,13 @@ except ImportError:
 
 
 class AdvancedAI:
-    """Advanced AI Engine with hybrid TF-IDF / BERT semantic matching."""
+    """Advanced AI Engine trained across the multi-domain skill ontology & company corpus."""
 
     def __init__(self, use_bert=False):
         self.use_bert = bool(use_bert and BERT_AVAILABLE)
         self._standard_engine = SkillZenAI()
+        self.vectorizer = None
+        self.is_trained = False
 
         if self.use_bert:
             try:
@@ -36,22 +41,28 @@ class AdvancedAI:
             except Exception:
                 self.use_bert = False
 
+        # Train TF-IDF vocabulary on the full multi-domain skill ontology at startup
+        self.train_ontology()
+
     @staticmethod
     def normalize_skill(skill):
         return normalize_skill(skill)
 
     @staticmethod
-    def _build_skill_document(skills_list):
-        """Convert a list of skills into a normalized document string preserving +, #, ., - tokens."""
+    def _build_skill_document(skills_list, include_domain_tags=True):
+        """Build an enriched normalized document preserving +, #, ., - tokens and domain tags."""
         normalized = [normalize_skill(s) for s in (skills_list or []) if s]
-        # Deduplicate while preserving order
         seen = set()
-        unique = []
+        tokens = []
         for item in normalized:
             if item not in seen:
                 seen.add(item)
-                unique.append(item)
-        return ' '.join(unique)
+                tokens.append(item)
+                if include_domain_tags:
+                    domain_tags = get_domain_tags(item)
+                    if domain_tags:
+                        tokens.append(domain_tags)
+        return ' '.join(tokens)
 
     @staticmethod
     def _create_vectorizer():
@@ -59,10 +70,48 @@ class AdvancedAI:
             ngram_range=(1, 2),
             token_pattern=r'(?u)[\w+#.-]+',
             lowercase=True,
+            sublinear_tf=True,
         )
 
+    def train_ontology(self, extra_companies=None):
+        """Train the TF-IDF vectorizer across all domain clusters, synonym families, and companies."""
+        corpus = []
+
+        # Domain & subcategory training documents
+        for domain_name, subcats in TECHNICAL_SKILL_CATEGORIES.items():
+            for subcat_name, skills in subcats.items():
+                corpus.append(self._build_skill_document(skills, include_domain_tags=True))
+                corpus.append(f'{domain_name.lower()} {subcat_name.lower()} ' + ' '.join(s.lower() for s in skills))
+
+        # Synonym-family documents
+        for canonical, aliases in SKILL_SYNONYMS.items():
+            corpus.append(' '.join([canonical] + aliases + [get_domain_tags(canonical)]))
+
+        # Programming & soft skill documents
+        corpus.append(self._build_skill_document(PROGRAMMING_LANGUAGES_CATALOG, include_domain_tags=False))
+        corpus.append(self._build_skill_document(NON_TECHNICAL_SKILLS_CATALOG, include_domain_tags=False))
+
+        # Company corpus documents if provided
+        for company in (extra_companies or []):
+            skills = (
+                company.get_technical_skills()
+                + company.get_programming_languages()
+                + company.get_non_technical_skills()
+            )
+            doc = self._build_skill_document(skills, include_domain_tags=True)
+            if company.description:
+                doc = f"{doc} {company.description.lower()}"
+            if doc.strip():
+                corpus.append(doc)
+
+        vectorizer = self._create_vectorizer()
+        vectorizer.fit(corpus)
+        self.vectorizer = vectorizer
+        self.is_trained = True
+        return len(vectorizer.vocabulary_)
+
     def calculate_semantic_similarity(self, student_skills, company_skills):
-        """Calculate pairwise semantic similarity (0-100) between two skill sets."""
+        """Calculate pairwise semantic similarity (0-100) using the trained model."""
         student_doc = self._build_skill_document(student_skills)
         company_doc = self._build_skill_document(company_skills)
         if not student_doc or not company_doc:
@@ -73,15 +122,19 @@ class AdvancedAI:
                 embeddings = self.bert_model.encode([student_doc, company_doc])
                 sim = cosine_similarity([embeddings[0]], [embeddings[1]])[0][0]
             else:
-                vectorizer = self._create_vectorizer()
-                matrix = vectorizer.fit_transform([student_doc, company_doc])
+                if not self.is_trained or self.vectorizer is None:
+                    self.train_ontology()
+                matrix = self.vectorizer.transform([student_doc, company_doc])
+                if matrix.nnz == 0:
+                    fallback = self._create_vectorizer()
+                    matrix = fallback.fit_transform([student_doc, company_doc])
                 sim = cosine_similarity(matrix[0:1], matrix[1:2])[0][0]
             return float(round(max(0.0, min(100.0, float(sim) * 100.0)), 2))
         except Exception:
             return 0.0
 
     def _batch_semantic_similarities(self, all_student_skills, companies):
-        """Compute semantic similarities against all companies in a shared vector space."""
+        """Compute semantic similarities across all companies using the trained TF-IDF/BERT space."""
         if not companies:
             return []
 
@@ -96,9 +149,12 @@ class AdvancedAI:
                 + company.get_programming_languages()
                 + company.get_non_technical_skills()
             )
-            company_docs.append(self._build_skill_document(skills))
+            doc = self._build_skill_document(skills)
+            if company.description:
+                doc = f"{doc} {company.description.lower()}"
+            company_docs.append(doc)
 
-        if all(not doc for doc in company_docs):
+        if all(not doc.strip() for doc in company_docs):
             return [0.0] * len(companies)
 
         try:
@@ -107,8 +163,15 @@ class AdvancedAI:
                 embeddings = self.bert_model.encode(docs)
                 sims = cosine_similarity([embeddings[0]], embeddings[1:])[0]
             else:
+                # Fit on ontology + current companies if new custom tokens exist
                 vectorizer = self._create_vectorizer()
-                matrix = vectorizer.fit_transform(docs)
+                ontology_seed = [
+                    self._build_skill_document(skills)
+                    for domain in TECHNICAL_SKILL_CATEGORIES.values()
+                    for skills in domain.values()
+                ]
+                vectorizer.fit(ontology_seed + docs)
+                matrix = vectorizer.transform(docs)
                 sims = cosine_similarity(matrix[0:1], matrix[1:])[0]
             return [float(round(max(0.0, min(100.0, float(s) * 100.0)), 2)) for s in sims]
         except Exception:
@@ -117,7 +180,6 @@ class AdvancedAI:
     def recommend_with_advanced_ai(
         self, student_data, companies, filters=None, learning_path_skills=None
     ):
-        """Generate hybrid semantic + traditional company recommendations."""
         filters = filters or {}
         learning_path_skills = learning_path_skills or set()
 
@@ -155,7 +217,7 @@ class AdvancedAI:
                 learning_path_skills,
             )
 
-            recommendation = {
+            recommendations.append({
                 'company': {
                     'id': company.id,
                     'name': company.name,
@@ -199,8 +261,7 @@ class AdvancedAI:
                 },
                 'gap_analysis': gap_analysis,
                 'ai_engine': 'BERT' if self.use_bert else 'TF-IDF',
-            }
-            recommendations.append(recommendation)
+            })
 
         sort_by = filters.get('sort_by', 'match')
         eligible_first = filters.get('eligible_first', True)
@@ -210,7 +271,6 @@ class AdvancedAI:
         return recommendations
 
     def _calculate_detailed_scores(self, student_data, company):
-        """Calculate detailed normalized matching scores with display formatting."""
         detailed = self._standard_engine._calculate_match_scores(student_data, company)
         return {
             'total_score': detailed['total_score'],
@@ -229,7 +289,6 @@ class AdvancedAI:
     def _generate_advanced_gap_analysis(
         self, student_data, company, final_score, detailed_scores, learning_path_skills=None
     ):
-        """Generate actionable skill gap analysis linked to available learning paths."""
         learning_path_skills = learning_path_skills or set()
         priority_actions = []
 
@@ -249,7 +308,11 @@ class AdvancedAI:
 
         critical_tech_keys = {
             normalize_skill(x)
-            for x in ['Python', 'Java', 'JavaScript', 'C++', 'SQL', 'AWS', 'React', 'Machine Learning']
+            for x in [
+                'Python', 'Java', 'JavaScript', 'C++', 'SQL', 'AWS', 'React',
+                'Machine Learning', 'Generative AI', 'Cybersecurity', 'Cloud Computing',
+                'UI/UX Design', 'CAD/Design Tools', 'Financial Modeling',
+            ]
         }
         missing_critical = [
             s for s in detailed_scores['tech_missing']

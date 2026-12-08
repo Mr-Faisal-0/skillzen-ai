@@ -5,6 +5,7 @@
 class StudentDashboardController {
   constructor() {
     this.bundle = null;
+    this.recsById = {};
     this.appliedIds = new Set();
     this.init();
   }
@@ -13,6 +14,10 @@ class StudentDashboardController {
     try {
       const data = await window.api.getStudentDashboard();
       this.bundle = data;
+      this.recsById = {};
+      (data.top_recommendations || []).forEach((rec) => {
+        if (rec.company) this.recsById[rec.company.id] = rec;
+      });
       this.appliedIds = new Set(data.applied_company_ids || []);
       this.renderBanner(data.student);
       this.renderKPIs(data.student, data.analytics);
@@ -163,7 +168,7 @@ class StudentDashboardController {
 
         <div style="margin-top: 0.85rem; display: flex; gap: 0.6rem; flex-wrap: wrap;">
           <button type="button" class="btn ${applied ? 'btn-glass' : 'btn-primary'} btn-sm" id="sd-apply-${c.id}" ${applied ? 'disabled' : ''}
-            onclick="studentDashboard.quickApply(${c.id}, ${score}, '${escapeHtml(c.name)}')">
+            onclick="studentDashboard.quickApply(${c.id})">
             <i class="fas ${applied ? 'fa-check' : 'fa-paper-plane'}"></i> ${applied ? 'Tracked' : 'Apply & Track'}
           </button>
         </div>
@@ -220,30 +225,19 @@ class StudentDashboardController {
     if (total === 0) {
       wrap.innerHTML =
         '<div style="height:100%; display:grid; place-items:center; color:var(--text-muted); text-align:center;">No applications tracked yet.<br>Click "Apply & Track" on any match!</div>';
-    } else if (typeof Chart !== 'undefined') {
-      const ctx = document.getElementById('sd-status-chart');
-      new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-          labels,
-          datasets: [
-            {
-              data: values,
-              backgroundColor: ['#4facfe', '#fbbf24', '#a78bfa', '#f59e0b', '#34d399', '#f87171'],
-              borderWidth: 0,
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'right',
-              labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary') || '#fff' },
-            },
+    } else if (window.chartManager) {
+      if (!document.getElementById('sd-status-chart')) {
+        wrap.innerHTML = '<canvas id="sd-status-chart"></canvas>';
+      }
+      window.chartManager.createDoughnutChart('sd-status-chart', {
+        labels,
+        datasets: [
+          {
+            data: values,
+            backgroundColor: ['#4facfe', '#fbbf24', '#a78bfa', '#f59e0b', '#34d399', '#f87171'],
+            borderWidth: 0,
           },
-        },
+        ],
       });
     }
 
@@ -270,7 +264,10 @@ class StudentDashboardController {
       .join('');
   }
 
-  async quickApply(companyId, matchScore, companyName) {
+  async quickApply(companyId) {
+    const rec = this.recsById[companyId];
+    const matchScore = rec?.scores?.total_score ?? null;
+    const companyName = rec?.company?.name || 'Company';
     try {
       await window.api.createApplication({ company_id: companyId, match_score: matchScore });
       this.appliedIds.add(companyId);

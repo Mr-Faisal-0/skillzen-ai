@@ -1,120 +1,240 @@
-"""SkillZen AI - Database Seeding"""
+"""SkillZen AI - Idempotent Multi-Domain Company Seeding"""
 from app import create_app, db
 from app.models import Company
-
-app = create_app()
 
 COMPANIES = [
     {
         'name': 'Infosys Limited',
-        'description': 'Global IT services leader',
+        'description': 'Global IT services, cloud modernization, and enterprise APIs',
         'location': 'Bangalore, Karnataka',
         'email': 'internships@infosys.com',
         'phone': '+91-80-28520261',
         'website': 'https://www.infosys.com',
         'min_cgpa': 7.0,
         'min_sgpa': 7.0,
-        'technical_skills': ['Java', 'Python', 'SQL', 'Spring Boot'],
-        'non_technical_skills': ['Communication', 'Teamwork'],
+        'technical_skills': ['Java', 'Python', 'SQL', 'Spring Boot', 'APIs', 'Web Development'],
+        'non_technical_skills': ['Communication', 'Teamwork', 'Agile Mindset'],
         'programming_languages': ['Java', 'Python', 'SQL'],
         'duration': '6 months',
-        'stipend_range': '15,000 - 20,000'
+        'stipend_range': '15,000 - 20,000',
     },
     {
         'name': 'TCS',
-        'description': 'IT services and consulting',
+        'description': 'IT consulting, enterprise systems, and software engineering',
         'location': 'Bangalore, Karnataka',
         'email': 'careers@tcs.com',
         'phone': '+91-22-67816000',
         'website': 'https://www.tcs.com',
         'min_cgpa': 6.0,
         'min_sgpa': 6.0,
-        'technical_skills': ['Java', 'C', 'Python'],
-        'non_technical_skills': ['Communication'],
+        'technical_skills': ['Web Development', 'SQL', 'Git', 'Testing', 'Operating Systems'],
+        'non_technical_skills': ['Communication', 'Teamwork', 'Problem Solving'],
         'programming_languages': ['Java', 'C', 'Python'],
         'duration': '6 months',
-        'stipend_range': '10,000 - 15,000'
+        'stipend_range': '10,000 - 15,000',
     },
     {
         'name': 'Wipro',
-        'description': 'IT and consulting services',
+        'description': 'Cloud, infrastructure, networking, and enterprise software services',
         'location': 'Bangalore, Karnataka',
         'email': 'wipro@wipro.com',
         'phone': '+91-80-28440011',
         'website': 'https://www.wipro.com',
         'min_cgpa': 6.5,
         'min_sgpa': 6.5,
-        'technical_skills': ['C++', 'Java', 'MySQL'],
-        'non_technical_skills': ['Leadership'],
-        'programming_languages': ['C++', 'Java'],
+        'technical_skills': ['MySQL', 'Networking', 'Operating Systems', 'Cloud Computing', 'Git'],
+        'non_technical_skills': ['Leadership', 'Client Communication'],
+        'programming_languages': ['C++', 'Java', 'SQL'],
         'duration': '6 months',
-        'stipend_range': '12,000 - 18,000'
+        'stipend_range': '12,000 - 18,000',
     },
     {
         'name': 'Accenture',
-        'description': 'Professional services',
+        'description': 'Applied AI, generative AI automation, and cloud advisory',
         'location': 'Bangalore, Karnataka',
         'email': 'careers@accenture.com',
         'phone': '+91-80-67061000',
         'website': 'https://www.accenture.com',
         'min_cgpa': 7.5,
         'min_sgpa': 7.5,
-        'technical_skills': ['Python', 'Machine Learning', 'Azure'],
-        'non_technical_skills': ['Leadership', 'Communication'],
-        'programming_languages': ['Python', 'R'],
+        'technical_skills': ['Machine Learning', 'Generative AI', 'Prompt Engineering', 'Azure', 'Data Analysis'],
+        'non_technical_skills': ['Leadership', 'Communication', 'Presentation Skills'],
+        'programming_languages': ['Python', 'R', 'SQL'],
         'duration': '6 months',
-        'stipend_range': '20,000 - 25,000'
+        'stipend_range': '20,000 - 25,000',
     },
     {
         'name': 'Amazon',
-        'description': 'E-commerce and cloud computing',
+        'description': 'Scalable distributed cloud systems, microservices, and multi-cloud infrastructure',
         'location': 'Bangalore, Karnataka',
         'email': 'amazon@amazon.com',
         'phone': '+91-80-67064000',
         'website': 'https://www.amazon.jobs',
         'min_cgpa': 8.0,
         'min_sgpa': 8.0,
-        'technical_skills': ['Java', 'Python', 'AWS', 'System Design'],
-        'non_technical_skills': ['Problem Solving', 'Innovation'],
+        'technical_skills': ['AWS', 'Cloud Computing', 'Containerization', 'CI/CD', 'System Design', 'APIs'],
+        'non_technical_skills': ['Problem Solving', 'Innovation', 'Decision Making'],
         'programming_languages': ['Java', 'Python', 'C++'],
         'duration': '6 months',
-        'stipend_range': '50,000 - 70,000'
-    }
+        'stipend_range': '50,000 - 70,000',
+    },
+    {
+        'name': 'Sarvam AI Labs',
+        'description': 'Generative AI assistants, prompt engineering, and workflow automation',
+        'location': 'Bangalore, Karnataka',
+        'email': 'talent@sarvam.example.com',
+        'phone': '+91-80-41002200',
+        'website': 'https://www.sarvam.ai',
+        'min_cgpa': 7.5,
+        'min_sgpa': 7.5,
+        'technical_skills': ['Generative AI', 'Prompt Engineering', 'Workflow Automation', 'Machine Learning', 'APIs', 'FastAPI'],
+        'non_technical_skills': ['Research', 'Creativity', 'Analytical Skills'],
+        'programming_languages': ['Python', 'TypeScript', 'JavaScript'],
+        'duration': '6 months',
+        'stipend_range': '35,000 - 45,000',
+    },
+    {
+        'name': 'Fractal Analytics',
+        'description': 'Enterprise data engineering, business intelligence, and interactive visualization',
+        'location': 'Bangalore, Karnataka',
+        'email': 'campus@fractal.example.com',
+        'phone': '+91-80-41203300',
+        'website': 'https://fractal.ai',
+        'min_cgpa': 7.0,
+        'min_sgpa': 7.0,
+        'technical_skills': ['SQL', 'Data Engineering', 'Data Analysis', 'Business Intelligence', 'Data Visualization'],
+        'non_technical_skills': ['Analytical Skills', 'Presentation Skills', 'Client Communication'],
+        'programming_languages': ['Python', 'SQL', 'R'],
+        'duration': '6 months',
+        'stipend_range': '25,000 - 32,000',
+    },
+    {
+        'name': 'Palo Alto Networks India',
+        'description': 'Next-gen cybersecurity, threat detection, zero-trust architecture, and encryption',
+        'location': 'Bangalore, Karnataka',
+        'email': 'security-interns@paloalto.example.com',
+        'phone': '+91-80-45009900',
+        'website': 'https://www.paloaltonetworks.com',
+        'min_cgpa': 7.5,
+        'min_sgpa': 7.5,
+        'technical_skills': ['Cybersecurity', 'Threat Detection', 'Zero-Trust Security', 'Encryption', 'Network & System Defense', 'Networking'],
+        'non_technical_skills': ['Critical Thinking', 'Attention to Detail', 'Documentation'],
+        'programming_languages': ['Python', 'Go', 'C++', 'Shell Script'],
+        'duration': '6 months',
+        'stipend_range': '40,000 - 55,000',
+    },
+    {
+        'name': 'Razorpay',
+        'description': 'Product design, UI/UX prototyping, web/mobile payments, and API platforms',
+        'location': 'Bangalore, Karnataka',
+        'email': 'design-tech@razorpay.example.com',
+        'phone': '+91-80-61112200',
+        'website': 'https://razorpay.com',
+        'min_cgpa': 7.0,
+        'min_sgpa': 7.0,
+        'technical_skills': ['UI/UX Design', 'Wireframing', 'Prototyping', 'Figma', 'Web Development', 'APIs', 'Agile/Scrum Tools'],
+        'non_technical_skills': ['Creativity', 'Cross-Functional Collaboration', 'Communication'],
+        'programming_languages': ['JavaScript', 'TypeScript', 'HTML/CSS'],
+        'duration': '6 months',
+        'stipend_range': '30,000 - 40,000',
+    },
+    {
+        'name': 'Zoho Corp',
+        'description': 'CRM platforms, SEO analytics, campaign tracking, and full-stack SaaS',
+        'location': 'Chennai / Bangalore',
+        'email': 'interns@zohocorp.example.com',
+        'phone': '+91-44-67447070',
+        'website': 'https://www.zoho.com',
+        'min_cgpa': 6.5,
+        'min_sgpa': 6.5,
+        'technical_skills': ['CRM Platforms', 'Digital Marketing Analytics', 'SEO', 'Campaign Tracking', 'Web Development', 'Technical Documentation'],
+        'non_technical_skills': ['Client Communication', 'Adaptability', 'Stakeholder Management'],
+        'programming_languages': ['Java', 'JavaScript', 'SQL'],
+        'duration': '6 months',
+        'stipend_range': '18,000 - 25,000',
+    },
+    {
+        'name': 'Deloitte India',
+        'description': 'Financial modeling, accounting automation, cloud FinOps, and ERP consulting',
+        'location': 'Bangalore, Karnataka',
+        'email': 'campus@deloitte.example.com',
+        'phone': '+91-80-66276000',
+        'website': 'https://www2.deloitte.com',
+        'min_cgpa': 7.0,
+        'min_sgpa': 7.0,
+        'technical_skills': ['Financial Modeling', 'Accounting Software', 'Supply Chain & ERP Systems', 'Spreadsheets', 'Presentations', 'FinOps'],
+        'non_technical_skills': ['Financial Acumen', 'Presentation Skills', 'Stakeholder Management'],
+        'programming_languages': ['SQL', 'Python', 'VBA'],
+        'duration': '6 months',
+        'stipend_range': '22,000 - 30,000',
+    },
+    {
+        'name': 'GE HealthCare India',
+        'description': 'Medical device software, EHR interoperability, and clinical engineering compliance',
+        'location': 'Bangalore, Karnataka',
+        'email': 'medtech-interns@gehealthcare.example.com',
+        'phone': '+91-80-41801000',
+        'website': 'https://www.gehealthcare.com',
+        'min_cgpa': 7.0,
+        'min_sgpa': 7.0,
+        'technical_skills': ['Electronic Health Records', 'Operating Medical Equipment', 'Taking Vital Signs', 'Safety Compliance', 'CAD/Design Tools'],
+        'non_technical_skills': ['Patient Care & Empathy', 'Safety & Compliance Mindset', 'Attention to Detail'],
+        'programming_languages': ['Python', 'C++', 'MATLAB'],
+        'duration': '6 months',
+        'stipend_range': '28,000 - 35,000',
+    },
+    {
+        'name': 'Bosch Global Software & Engineering',
+        'description': 'Industrial CAD design, equipment maintenance, embedded systems, and safety engineering',
+        'location': 'Bangalore, Karnataka',
+        'email': 'interns@bosch.example.com',
+        'phone': '+91-80-61991000',
+        'website': 'https://www.bosch-softwaretechnologies.com',
+        'min_cgpa': 7.0,
+        'min_sgpa': 7.0,
+        'technical_skills': ['CAD/Design Tools', 'Equipment Maintenance', 'Safety Compliance', 'Infrastructure as Code', 'Hardware Troubleshooting'],
+        'non_technical_skills': ['Safety & Compliance Mindset', 'Problem Solving', 'Teamwork'],
+        'programming_languages': ['C++', 'C', 'Python', 'MATLAB'],
+        'duration': '6 months',
+        'stipend_range': '24,000 - 32,000',
+    },
 ]
 
-def seed_database():
-    with app.app_context():
-        print("\n🌱 Seeding database...\n")
 
-        # Render may restart a free service at any time, so make this safe to
-        # run on each start and avoid replacing existing company records.
-        if Company.query.count():
-            print("✓ Company data already exists; leaving it unchanged.")
-            return
-        
-        for data in COMPANIES:
-            company = Company(
-                name=data['name'],
-                description=data['description'],
-                location=data['location'],
-                email=data['email'],
-                phone=data['phone'],
-                website=data['website'],
-                min_cgpa=data['min_cgpa'],
-                min_sgpa=data['min_sgpa'],
-                internship_duration=data['duration'],
-                stipend_range=data['stipend_range'],
-                is_active=True,
-                vtu_approved=True
-            )
-            company.set_technical_skills(data['technical_skills'])
-            company.set_non_technical_skills(data['non_technical_skills'])
-            company.set_programming_languages(data['programming_languages'])
-            db.session.add(company)
-            print(f"  + {data['name']}")
-        
-        db.session.commit()
-        print(f"\n✅ Seeded {len(COMPANIES)} companies!\n")
+def seed_database():
+    print("\nSeeding multi-domain VTU companies...\n")
+    added = 0
+    for data in COMPANIES:
+        existing = Company.query.filter_by(name=data['name']).first()
+        if existing:
+            continue
+
+        company = Company(
+            name=data['name'],
+            description=data['description'],
+            location=data['location'],
+            email=data['email'],
+            phone=data['phone'],
+            website=data['website'],
+            min_cgpa=data['min_cgpa'],
+            min_sgpa=data['min_sgpa'],
+            internship_duration=data['duration'],
+            stipend_range=data['stipend_range'],
+            is_active=True,
+            vtu_approved=True,
+        )
+        company.set_technical_skills(data['technical_skills'])
+        company.set_non_technical_skills(data['non_technical_skills'])
+        company.set_programming_languages(data['programming_languages'])
+        db.session.add(company)
+        added += 1
+        print(f"  + {data['name']}")
+
+    db.session.commit()
+    print(f"\nCompanies ready ({added} added, {Company.query.count()} total).\n")
+
 
 if __name__ == '__main__':
-    seed_database()
+    app = create_app()
+    with app.app_context():
+        seed_database()

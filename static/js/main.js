@@ -28,6 +28,7 @@ class SkillZenApp {
     };
     this.languageFilter = '';
     this.skillFilter = '';
+    this.activeSkillDomain = 'All';
 
     this.init();
   }
@@ -222,8 +223,112 @@ class SkillZenApp {
   }
 
   renderSkills() {
-    this.renderSkillCategory('technical', 'Technical Skills');
+    this.renderSkillDomainTabs();
+    this.renderTechnicalDomains();
     this.renderSkillCategory('non-technical', 'Soft & Non-Technical Skills');
+  }
+
+  renderSkillDomainTabs() {
+    const tabsEl = document.getElementById('skill-domain-tabs');
+    if (!tabsEl || !this.allSkills?.technical_categories) return;
+    const { escapeHtml } = window.SkillZenUI;
+    const domains = ['All', ...Object.keys(this.allSkills.technical_categories)];
+    tabsEl.innerHTML = domains
+      .map(
+        (d) => `
+      <button type="button" class="btn btn-sm ${this.activeSkillDomain === d ? 'btn-primary' : 'btn-glass'}" data-domain="${escapeHtml(d)}">
+        ${escapeHtml(d)}
+      </button>
+    `
+      )
+      .join('');
+
+    tabsEl.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        this.activeSkillDomain = e.currentTarget.dataset.domain;
+        this.renderSkills();
+      });
+    });
+  }
+
+  renderTechnicalDomains() {
+    const container = document.getElementById('technical-skills-container');
+    if (!container || !this.allSkills) return;
+    const categories = this.allSkills.technical_categories;
+    if (!categories) {
+      this.renderSkillCategory('technical', 'Technical Skills');
+      return;
+    }
+
+    const { escapeHtml } = window.SkillZenUI;
+    const selected = this.studentData.technical_skills;
+
+    container.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 style="margin: 0;">Technical &amp; Domain Skills</h3>
+        <span id="tech-selected-badge" style="font-size: 0.85rem; color: var(--accent-color); font-weight: 600;">${selected.length} selected</span>
+      </div>
+    `;
+
+    let totalRendered = 0;
+    Object.entries(categories).forEach(([domainName, subcats]) => {
+      if (this.activeSkillDomain !== 'All' && this.activeSkillDomain !== domainName) return;
+
+      const domainWrapper = document.createElement('div');
+      domainWrapper.style.cssText = 'margin-bottom: 1.5rem; padding: 1.15rem; background: var(--glass-bg-secondary); border: 1px solid var(--glass-border); border-radius: 16px;';
+      domainWrapper.innerHTML = `<h4 style="margin-bottom: 0.9rem; color: var(--accent-color);">${escapeHtml(domainName)}</h4>`;
+
+      let domainHasMatch = false;
+      Object.entries(subcats).forEach(([subName, skills]) => {
+        const filtered = skills.filter(
+          (s) => !this.skillFilter || s.toLowerCase().includes(this.skillFilter)
+        );
+        if (!filtered.length) return;
+        domainHasMatch = true;
+        totalRendered += filtered.length;
+
+        const subHeader = document.createElement('div');
+        subHeader.style.cssText = 'font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin: 0.65rem 0 0.45rem; text-transform: uppercase; letter-spacing: 0.04em;';
+        subHeader.textContent = subName;
+        domainWrapper.appendChild(subHeader);
+
+        const grid = document.createElement('div');
+        grid.className = 'skill-grid';
+        grid.style.margin = '0 0 0.5rem 0';
+
+        filtered.forEach((skill) => {
+          const isChecked = selected.includes(skill);
+          const id = `tech-${skill.replace(/[^a-zA-Z0-9]/g, '_')}`;
+          const div = document.createElement('div');
+          div.className = 'skill-chip';
+          div.innerHTML = `
+            <input type="checkbox" id="${id}" value="${escapeHtml(skill)}" ${isChecked ? 'checked' : ''}>
+            <label for="${id}" class="skill-label">${escapeHtml(skill)}</label>
+          `;
+          div.querySelector('input').addEventListener('change', (e) => {
+            if (e.target.checked) {
+              if (!selected.includes(skill)) selected.push(skill);
+            } else {
+              const idx = selected.indexOf(skill);
+              if (idx > -1) selected.splice(idx, 1);
+            }
+            const badge = document.getElementById('tech-selected-badge');
+            if (badge) badge.textContent = `${selected.length} selected`;
+          });
+          grid.appendChild(div);
+        });
+        domainWrapper.appendChild(grid);
+      });
+
+      if (domainHasMatch) container.appendChild(domainWrapper);
+    });
+
+    if (totalRendered === 0) {
+      const empty = document.createElement('p');
+      empty.style.color = 'var(--text-muted)';
+      empty.textContent = 'No technical skills match your search filter.';
+      container.appendChild(empty);
+    }
   }
 
   renderSkillCategory(type, title) {
@@ -707,6 +812,21 @@ class SkillZenApp {
       programming_languages: [],
     };
     this.recommendations = [];
+    this.skillFilter = '';
+    this.languageFilter = '';
+    this.activeSkillDomain = 'All';
+    const cgpaSlider = document.getElementById('cgpa-slider');
+    const sgpaSlider = document.getElementById('sgpa-slider');
+    const cgpaVal = document.getElementById('cgpa-value');
+    const sgpaVal = document.getElementById('sgpa-value');
+    if (cgpaSlider && cgpaVal) {
+      cgpaSlider.value = 7.5;
+      cgpaVal.textContent = '7.5';
+    }
+    if (sgpaSlider && sgpaVal) {
+      sgpaSlider.value = 7.5;
+      sgpaVal.textContent = '7.5';
+    }
     this.showStep(1);
   }
 }

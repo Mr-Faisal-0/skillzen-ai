@@ -15,12 +15,13 @@ class TestApplicationsAndV2Apis(unittest.TestCase):
             'TESTING': True,
             'SQLALCHEMY_DATABASE_URI': f'sqlite:///{db_path}',
             'SECRET_KEY': 'test-secret-v2',
+            'ADMIN_EMAIL': 'admin@skillzen.com',
         })
         self.client = self.app.test_client()
 
         with self.app.app_context():
-            admin = Admin(username='Admin', email='admin@skillzen.local')
-            admin.set_password('adminpass')
+            admin = Admin(username='admin@skillzen.com', email='admin@skillzen.com')
+            admin.set_password('adminskillzen@123')
             db.session.add(admin)
 
             c = Company(
@@ -74,17 +75,40 @@ class TestApplicationsAndV2Apis(unittest.TestCase):
             db.engine.dispose()
         self.tmpdir.cleanup()
 
-    def test_all_pages_render_200(self):
+    def test_all_pages_and_skills_catalog(self):
         for route in (
             '/', '/login', '/student-dashboard', '/student', '/dashboard',
-            '/profile', '/applications', '/skill-trends', '/learning-paths', '/admin',
+            '/profile', '/applications', '/skill-trends', '/learning-paths',
         ):
             res = self.client.get(route)
             self.assertEqual(res.status_code, 200, f"Route {route} failed")
 
+        # /admin redirects to /login when unauthenticated
+        admin_anon = self.client.get('/admin')
+        self.assertEqual(admin_anon.status_code, 302)
+        self.assertIn('/login', admin_anon.headers.get('Location', ''))
+
         # Confirm public home navbar has no admin toggle/link when unauthenticated
         home_html = self.client.get('/').get_data(as_text=True)
         self.assertNotIn('href="/admin"', home_html)
+
+        # Verify expanded multi-domain skills catalog
+        skills = self.client.get('/student/skills/all').get_json()
+        cats = skills.get('technical_categories', {})
+        for domain in (
+            'Software, AI & Data',
+            'Cloud, Security & IT',
+            'Design, Product & Business Tools',
+            'Industry-Specific Skills',
+        ):
+            self.assertIn(domain, cats)
+        self.assertIn('Generative AI', skills['technical_skills'])
+        self.assertIn('Zero-Trust Security', skills['technical_skills'])
+        self.assertIn('Electronic Health Records', skills['technical_skills'])
+        self.assertIn('Financial Modeling', skills['technical_skills'])
+        self.assertIn('CAD/Design Tools', skills['technical_skills'])
+        self.assertIn('HTML/CSS', skills['programming_languages'])
+        self.assertIn('Stakeholder Management', skills['non_technical_skills'])
 
     def test_recommendation_application_and_admin_pipeline(self):
         # Register student
@@ -135,9 +159,9 @@ class TestApplicationsAndV2Apis(unittest.TestCase):
             401,
         )
 
-        # Admin logs in and accepts application
+        # Admin logs in via admin@skillzen.com and accepts application
         self.assertEqual(
-            self.client.post('/auth/login', json={'username': 'Admin', 'password': 'adminpass'}).status_code,
+            self.client.post('/auth/login', json={'username': 'admin@skillzen.com', 'password': 'adminskillzen@123'}).status_code,
             200,
         )
         admin_apps = self.client.get('/admin/applications')

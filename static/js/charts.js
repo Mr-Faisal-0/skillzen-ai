@@ -111,6 +111,37 @@ class ChartManager {
     return this.charts[canvasId];
   }
 
+  createDoughnutChart(canvasId, data, options = {}) {
+    const ctx = document.getElementById(canvasId);
+    if (!ctx || typeof Chart === 'undefined') return null;
+
+    this._destroyIfExists(canvasId);
+    const t = this._tokens();
+
+    this.charts[canvasId] = new Chart(ctx, {
+      type: 'doughnut',
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'right',
+            labels: { color: t.textPrimary, padding: 14, font: { size: 12, weight: '600' } },
+          },
+          tooltip: {
+            backgroundColor: 'rgba(12, 10, 26, 0.92)',
+            padding: 12,
+            borderColor: t.accent,
+            borderWidth: 1,
+          },
+        },
+        ...options,
+      },
+    });
+    return this.charts[canvasId];
+  }
+
   createRadarChart(canvasId, data, options = {}) {
     const ctx = document.getElementById(canvasId);
     if (!ctx || typeof Chart === 'undefined') return null;

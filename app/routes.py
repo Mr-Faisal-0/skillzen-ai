@@ -11,12 +11,19 @@ import uuid
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Blueprint, current_app, jsonify, render_template, request, session
+from flask import Blueprint, current_app, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.utils import secure_filename
 
 from app import db
-from app.ai_engine import SkillZenAI, normalize_skill
+from app.ai_engine import (
+    NON_TECHNICAL_SKILLS_CATALOG,
+    PROGRAMMING_LANGUAGES_CATALOG,
+    TECHNICAL_SKILL_CATEGORIES,
+    TECHNICAL_SKILLS_CATALOG,
+    SkillZenAI,
+    normalize_skill,
+)
 from app.ai_engine_advanced import AdvancedAI
 from app.analytics import AnalyticsEngine
 from app.models import (
@@ -50,34 +57,6 @@ UPLOAD_FOLDER = os.path.join('static', 'uploads')
 AVATAR_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 RESUME_EXTENSIONS = {'pdf'}
 
-TECHNICAL_SKILLS_CATALOG = sorted([
-    "HTML", "CSS", "JavaScript", "React", "Angular", "Vue.js", "Node.js",
-    "Express.js", "Django", "Flask", "FastAPI", "Spring Boot", "ASP.NET",
-    "Android Development", "iOS Development", "React Native", "Flutter", "Kotlin",
-    "Python", "Java", "C++", "C", "C#", "Go", "Rust", "Ruby", "PHP",
-    "MySQL", "PostgreSQL", "MongoDB", "Redis", "Oracle", "SQL Server",
-    "Firebase", "Cassandra", "DynamoDB", "SQL",
-    "AWS", "Azure", "Google Cloud", "Docker", "Kubernetes", "Jenkins",
-    "Git", "GitHub", "GitLab", "CI/CD", "Terraform",
-    "Machine Learning", "Deep Learning", "TensorFlow", "PyTorch", "Scikit-learn",
-    "Pandas", "NumPy", "Data Analysis", "Computer Vision", "NLP",
-    "REST API", "GraphQL", "Microservices", "System Design", "Blockchain",
-    "Cybersecurity", "UI/UX Design", "Figma", "Adobe XD", "Testing", "Agile", "Scrum",
-])
-
-NON_TECHNICAL_SKILLS_CATALOG = sorted([
-    "Communication", "Leadership", "Teamwork", "Problem Solving",
-    "Critical Thinking", "Time Management", "Adaptability", "Creativity",
-    "Presentation Skills", "Project Management", "Research", "Documentation",
-    "Analytical Skills", "Decision Making", "Conflict Resolution", "Innovation",
-])
-
-PROGRAMMING_LANGUAGES_CATALOG = sorted([
-    "Python", "Java", "JavaScript", "C++", "C", "C#", "Go", "Rust",
-    "Ruby", "PHP", "Swift", "Kotlin", "TypeScript", "R", "MATLAB",
-    "Scala", "Perl", "Dart", "SQL", "Shell Script",
-])
-
 
 # ============== HELPERS & AUTH GUARDS ==============
 
@@ -109,8 +88,20 @@ def _get_current_student():
     return StudentProfileExtended.query.filter_by(user_id=user_id).first()
 
 
+def _allowed_admin_email():
+    return (current_app.config.get('ADMIN_EMAIL') or 'admin@skillzen.com').strip().lower()
+
+
+def _is_authorized_admin():
+    if not current_user.is_authenticated:
+        return False
+    allowed = _allowed_admin_email()
+    ident = (current_user.email or current_user.username or '').strip().lower()
+    return ident == allowed
+
+
 def _is_owner_or_admin(user_id):
-    if current_user.is_authenticated:
+    if _is_authorized_admin():
         return True
     student = _get_current_student()
     return bool(student and student.user_id == user_id)
@@ -206,7 +197,7 @@ def inject_auth_context():
     """Make current student and admin sessions available to all templates."""
     return {
         'current_student': _get_current_student(),
-        'current_admin': current_user if current_user.is_authenticated else None,
+        'current_admin': current_user if _is_authorized_admin() else None,
     }
 
 
@@ -229,6 +220,8 @@ def student_page():
 
 @main_bp.route('/admin')
 def admin_page():
+    if not _is_authorized_admin():
+        return redirect(url_for('main.student_login_page', next='/admin'))
     return render_template('admin.html')
 
 
@@ -266,7 +259,7 @@ def learning_paths_page():
 
 @auth_bp.route('/unified-login', methods=['POST'])
 def unified_login():
-    """Single login port that routes Admins to /admin and Students to /student-dashboard."""
+    """Single login port that routes admin@skillzen.com to /admin and Students to /student-dashboard."""
     try:
         data = request.get_json(silent=True) or {}
         identifier = (data.get('identifier') or data.get('username') or data.get('email') or '').strip()
@@ -275,21 +268,25 @@ def unified_login():
         if not identifier or not password:
             return jsonify({'error': 'Credentials and password are required'}), 400
 
-        admin = Admin.query.filter(
-            (Admin.username == identifier) | (Admin.email == identifier.lower())
-        ).first()
-        if admin and admin.check_password(password):
-            login_user(admin)
-            return jsonify({
-                'message': 'Admin login successful',
-                'role': 'admin',
-                'redirect': '/admin',
-                'admin': {
-                    'id': admin.id,
-                    'username': admin.username,
-                    'email': admin.email,
-                },
-            }), 200
+        allowed_admin = _allowed_admin_email()
+        if identifier.lower() == allowed_admin:
+            admin = Admin.query.filter(
+                (Admin.email == allowed_admin) | (Admin.username == allowed_admin)
+            ).first()
+            if admin and admin.check_password(password):
+                session.pop('student_user_id', None)
+                login_user(admin)
+                return jsonify({
+                    'message': 'Admin login successful',
+                    'role': 'admin',
+                    'redirect': '/admin',
+                    'admin': {
+                        'id': admin.id,
+                        'username': admin.username,
+                        'email': admin.email,
+                    },
+                }), 200
+            return jsonify({'error': 'Invalid admin credentials'}), 401
 
         student = StudentProfileExtended.query.filter(
             (StudentProfileExtended.email == identifier.lower())
@@ -297,6 +294,8 @@ def unified_login():
             | (StudentProfileExtended.user_id == identifier)
         ).first()
         if student and student.check_password(password):
+            if current_user.is_authenticated:
+                logout_user()
             student.last_active = utc_now()
             db.session.commit()
             session['student_user_id'] = student.user_id
@@ -314,17 +313,24 @@ def unified_login():
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    """Admin login endpoint"""
+    """Admin login endpoint restricted to the configured admin email account."""
     try:
         data = request.get_json(silent=True) or {}
-        username = (data.get('username') or '').strip()
+        username = (data.get('username') or data.get('email') or '').strip().lower()
         password = data.get('password') or ''
 
         if not username or not password:
-            return jsonify({'error': 'Username and password required'}), 400
+            return jsonify({'error': 'Admin email and password required'}), 400
 
-        admin = Admin.query.filter_by(username=username).first()
+        allowed_admin = _allowed_admin_email()
+        if username != allowed_admin:
+            return jsonify({'error': 'Invalid admin credentials'}), 401
+
+        admin = Admin.query.filter(
+            (Admin.email == allowed_admin) | (Admin.username == allowed_admin)
+        ).first()
         if admin and admin.check_password(password):
+            session.pop('student_user_id', None)
             login_user(admin)
             return jsonify({
                 'message': 'Login successful',
@@ -349,12 +355,13 @@ def logout():
 
 @auth_bp.route('/check', methods=['GET'])
 def check_auth():
-    if current_user.is_authenticated:
+    if _is_authorized_admin():
         return jsonify({
             'authenticated': True,
             'admin': {
                 'id': current_user.id,
                 'username': current_user.username,
+                'email': current_user.email,
             },
         }), 200
     return jsonify({'authenticated': False}), 200
@@ -569,9 +576,10 @@ def get_recommendations():
 
 @student_bp.route('/skills/all', methods=['GET'])
 def get_all_skills():
-    """Get sorted lists of technical skills, soft skills, and programming languages."""
+    """Get categorized technical skills, soft skills, and programming languages."""
     return jsonify({
         'technical_skills': TECHNICAL_SKILLS_CATALOG,
+        'technical_categories': TECHNICAL_SKILL_CATEGORIES,
         'non_technical_skills': NON_TECHNICAL_SKILLS_CATALOG,
         'programming_languages': PROGRAMMING_LANGUAGES_CATALOG,
     }), 200

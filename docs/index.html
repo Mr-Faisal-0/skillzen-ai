@@ -198,14 +198,24 @@
 
   <script>
     const COMPANIES = [
-      { name: 'Infosys Limited', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '15,000 - 20,000', tech: ['Java', 'Python', 'SQL', 'Spring Boot'], lang: ['Java', 'Python', 'SQL'] },
-      { name: 'TCS', location: 'Bangalore, Karnataka', minCgpa: 6.0, stipend: '10,000 - 15,000', tech: ['Java', 'C', 'Python'], lang: ['Java', 'C', 'Python'] },
-      { name: 'Wipro', location: 'Bangalore, Karnataka', minCgpa: 6.5, stipend: '12,000 - 18,000', tech: ['C++', 'Java', 'MySQL'], lang: ['C++', 'Java'] },
-      { name: 'Accenture', location: 'Bangalore, Karnataka', minCgpa: 7.5, stipend: '20,000 - 25,000', tech: ['Python', 'Machine Learning', 'Azure'], lang: ['Python', 'R'] },
-      { name: 'Amazon', location: 'Bangalore, Karnataka', minCgpa: 8.0, stipend: '50,000 - 70,000', tech: ['Java', 'Python', 'AWS', 'System Design'], lang: ['Java', 'Python', 'C++'] }
+      { name: 'Infosys Limited', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '15,000 - 20,000', tech: ['Java', 'Python', 'SQL', 'Spring Boot', 'APIs'], lang: ['Java', 'Python', 'SQL'] },
+      { name: 'Sarvam AI Labs', location: 'Bangalore, Karnataka', minCgpa: 7.5, stipend: '35,000 - 45,000', tech: ['Generative AI', 'Prompt Engineering', 'Workflow Automation', 'Machine Learning', 'APIs'], lang: ['Python', 'TypeScript'] },
+      { name: 'Palo Alto Networks India', location: 'Bangalore, Karnataka', minCgpa: 7.5, stipend: '40,000 - 55,000', tech: ['Cybersecurity', 'Threat Detection', 'Zero-Trust Security', 'Encryption', 'Networking'], lang: ['Python', 'Go', 'C++'] },
+      { name: 'Fractal Analytics', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '25,000 - 32,000', tech: ['SQL', 'Data Engineering', 'Data Analysis', 'Business Intelligence', 'Data Visualization'], lang: ['Python', 'SQL', 'R'] },
+      { name: 'Razorpay', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '30,000 - 40,000', tech: ['UI/UX Design', 'Wireframing', 'Prototyping', 'Web Development', 'Agile/Scrum Tools'], lang: ['JavaScript', 'TypeScript'] },
+      { name: 'Amazon', location: 'Bangalore, Karnataka', minCgpa: 8.0, stipend: '50,000 - 70,000', tech: ['Cloud Computing', 'CI/CD', 'Containerization', 'System Design', 'APIs'], lang: ['Java', 'Python', 'C++'] },
+      { name: 'Deloitte India', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '22,000 - 30,000', tech: ['Financial Modeling', 'Accounting Software', 'Supply Chain & ERP Systems', 'Spreadsheets'], lang: ['SQL', 'Python'] },
+      { name: 'GE HealthCare India', location: 'Bangalore, Karnataka', minCgpa: 7.0, stipend: '28,000 - 35,000', tech: ['Electronic Health Records', 'Operating Medical Equipment', 'Safety Compliance', 'CAD/Design Tools'], lang: ['Python', 'C++', 'MATLAB'] }
     ];
-    const ALL_SKILLS = ['Python', 'Java', 'C++', 'SQL', 'Spring Boot', 'React', 'AWS', 'Azure', 'Machine Learning', 'System Design', 'Docker'];
-    const selected = new Set(['Python', 'Java', 'SQL']);
+    const ALL_SKILLS = [
+      'Python', 'Java', 'JavaScript', 'C++', 'SQL', 'Web Development', 'APIs',
+      'Machine Learning', 'Generative AI', 'Prompt Engineering', 'Workflow Automation',
+      'Data Engineering', 'Business Intelligence', 'Data Visualization',
+      'Cloud Computing', 'CI/CD', 'Containerization', 'Cybersecurity', 'Zero-Trust Security',
+      'UI/UX Design', 'Wireframing', 'SEO', 'CRM Platforms', 'Agile/Scrum Tools',
+      'Financial Modeling', 'Electronic Health Records', 'CAD/Design Tools', 'Safety Compliance'
+    ];
+    const selected = new Set(['Python', 'Generative AI', 'APIs', 'SQL']);
 
     function setTheme(name, btn) {
       document.documentElement.setAttribute('data-theme', name);

@@ -32,8 +32,87 @@ class TestAIEngines(unittest.TestCase):
         self.assertEqual(normalize_skill('ReactJS'), 'react')
         self.assertEqual(normalize_skill('  CPP '), 'c++')
         self.assertEqual(normalize_skill('ML'), 'machine learning')
+        self.assertEqual(normalize_skill('GenAI'), 'generative ai')
+        self.assertEqual(normalize_skill('EHR'), 'electronic health records')
+        self.assertEqual(normalize_skill('CAD'), 'cad/design tools')
+        self.assertEqual(normalize_skill('Zero Trust'), 'zero-trust security')
+        self.assertEqual(normalize_skill('ERP'), 'supply chain & erp systems')
         self.assertEqual(parse_stipend_min('15,000 - 20,000'), 15000)
         self.assertEqual(parse_stipend_min('50k'), 50000)
+
+    def test_trained_multi_domain_ranking_accuracy(self):
+        companies = [
+            _make_company(
+                id=1,
+                name='GenAI Labs',
+                description='Generative AI, prompt engineering, and workflow automation',
+                technical_skills=['Generative AI', 'Prompt Engineering', 'Workflow Automation', 'APIs'],
+                programming_languages=['Python', 'TypeScript'],
+            ),
+            _make_company(
+                id=2,
+                name='CyberShield',
+                description='Cybersecurity threat detection, zero-trust security, encryption',
+                technical_skills=['Cybersecurity', 'Threat Detection', 'Zero-Trust Security', 'Encryption', 'Networking'],
+                programming_languages=['Python', 'Go', 'C++'],
+            ),
+            _make_company(
+                id=3,
+                name='MedCare Systems',
+                description='Healthcare clinical EHR and medical equipment integration',
+                technical_skills=['Electronic Health Records', 'Operating Medical Equipment', 'Taking Vital Signs', 'Safety Compliance'],
+                programming_languages=['Python', 'MATLAB'],
+            ),
+            _make_company(
+                id=4,
+                name='FinOps Consulting',
+                description='Financial modeling, accounting software, ERP systems, spreadsheets',
+                technical_skills=['Financial Modeling', 'Accounting Software', 'Supply Chain & ERP Systems', 'Spreadsheets'],
+                programming_languages=['SQL', 'VBA'],
+            ),
+        ]
+        ai = AdvancedAI(use_bert=False)
+        vocab_size = ai.train_ontology(extra_companies=companies)
+        self.assertGreater(vocab_size, 50)
+
+        cases = [
+            (
+                {
+                    'cgpa': 8.2, 'sgpa': 8.2,
+                    'technical_skills': ['genai', 'prompting', 'n8n', 'APIs'],
+                    'programming_languages': ['Python', 'TypeScript'],
+                },
+                'GenAI Labs',
+            ),
+            (
+                {
+                    'cgpa': 8.0, 'sgpa': 8.0,
+                    'technical_skills': ['zero trust', 'Threat Detection', 'Encryption', 'Networking'],
+                    'programming_languages': ['Go', 'C++'],
+                },
+                'CyberShield',
+            ),
+            (
+                {
+                    'cgpa': 8.0, 'sgpa': 8.0,
+                    'technical_skills': ['ehr', 'Operating Medical Equipment', 'Safety Compliance'],
+                    'programming_languages': ['MATLAB'],
+                },
+                'MedCare Systems',
+            ),
+            (
+                {
+                    'cgpa': 8.0, 'sgpa': 8.0,
+                    'technical_skills': ['Financial Modeling', 'erp', 'excel'],
+                    'programming_languages': ['SQL', 'VBA'],
+                },
+                'FinOps Consulting',
+            ),
+        ]
+        for student, expected_top in cases:
+            recs = ai.recommend_with_advanced_ai(student, companies)
+            self.assertEqual(recs[0]['company']['name'], expected_top)
+            self.assertGreater(recs[0]['scores']['semantic_similarity'], 25.0)
 
     def test_standard_engine_case_and_alias_matching(self):
         engine = SkillZenAI()

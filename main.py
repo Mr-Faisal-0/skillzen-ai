@@ -102,6 +102,19 @@ def routes():
 
 
 @app.cli.command()
+def train_ai():
+    """
+    Train and evaluate the SkillZen AI matcher across all domain clusters
+    Usage: flask train-ai
+    """
+    from app.ai_engine_advanced import AdvancedAI
+    companies = Company.query.filter_by(is_active=True).all()
+    engine = AdvancedAI(use_bert=False)
+    vocab_size = engine.train_ontology(extra_companies=companies)
+    print(f"Trained AI ontology + {len(companies)} companies (vocabulary size: {vocab_size})")
+
+
+@app.cli.command()
 def test():
     """
     Run tests

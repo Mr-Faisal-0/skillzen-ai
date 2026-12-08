@@ -16,13 +16,18 @@ class TestAuthAndProfiles(unittest.TestCase):
             'SQLALCHEMY_DATABASE_URI': f'sqlite:///{db_path}',
             'SECRET_KEY': 'test-secret-key',
             'UPLOAD_FOLDER': self.tmpdir.name,
+            'ADMIN_EMAIL': 'admin@skillzen.com',
         })
         self.client = self.app.test_client()
 
         with self.app.app_context():
-            admin = Admin(username='TestAdmin', email='admin@test.local')
-            admin.set_password('secret123')
+            admin = Admin(username='admin@skillzen.com', email='admin@skillzen.com')
+            admin.set_password('adminskillzen@123')
             db.session.add(admin)
+
+            legacy = Admin(username='Admin', email='other@skillzen.com')
+            legacy.set_password('otherpass')
+            db.session.add(legacy)
             db.session.commit()
 
     def tearDown(self):
@@ -35,27 +40,39 @@ class TestAuthAndProfiles(unittest.TestCase):
         res = self.client.get('/auth/check')
         self.assertFalse(res.get_json()['authenticated'])
 
-        # Unauthenticated admin route blocked
+        # Unauthenticated /admin redirects to /login and API is 401
+        self.assertEqual(self.client.get('/admin').status_code, 302)
         self.assertEqual(self.client.get('/admin/companies').status_code, 401)
 
-        # Bad login
-        bad = self.client.post('/auth/login', json={'username': 'TestAdmin', 'password': 'wrong'})
+        # Non-designated admin account blocked even with matching password
+        self.assertEqual(
+            self.client.post('/auth/login', json={'username': 'Admin', 'password': 'otherpass'}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post('/auth/unified-login', json={'identifier': 'other@skillzen.com', 'password': 'otherpass'}).status_code,
+            401,
+        )
+
+        # Bad password for admin@skillzen.com
+        bad = self.client.post('/auth/login', json={'username': 'admin@skillzen.com', 'password': 'wrong'})
         self.assertEqual(bad.status_code, 401)
 
-        # Good login
-        ok = self.client.post('/auth/login', json={'username': 'TestAdmin', 'password': 'secret123'})
+        # Good login via /auth/login
+        ok = self.client.post('/auth/login', json={'username': 'admin@skillzen.com', 'password': 'adminskillzen@123'})
         self.assertEqual(ok.status_code, 200)
         self.assertTrue(self.client.get('/auth/check').get_json()['authenticated'])
+        self.assertEqual(self.client.get('/admin').status_code, 200)
         self.assertEqual(self.client.get('/admin/companies').status_code, 200)
 
         # Logout
         self.assertEqual(self.client.post('/auth/logout').status_code, 200)
         self.assertFalse(self.client.get('/auth/check').get_json()['authenticated'])
 
-        # Unified login port routes Admin -> /admin
+        # Unified login port routes admin@skillzen.com + adminskillzen@123 -> /admin
         uni_admin = self.client.post('/auth/unified-login', json={
-            'identifier': 'TestAdmin',
-            'password': 'secret123',
+            'identifier': 'admin@skillzen.com',
+            'password': 'adminskillzen@123',
         })
         self.assertEqual(uni_admin.status_code, 200)
         self.assertEqual(uni_admin.get_json()['role'], 'admin')
@@ -65,7 +82,7 @@ class TestAuthAndProfiles(unittest.TestCase):
         # Unified login rejects wrong password
         self.client.post('/auth/logout')
         uni_bad = self.client.post('/auth/unified-login', json={
-            'identifier': 'TestAdmin',
+            'identifier': 'admin@skillzen.com',
             'password': 'wrong',
         })
         self.assertEqual(uni_bad.status_code, 401)

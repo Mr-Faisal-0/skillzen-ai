@@ -1,7 +1,7 @@
 """SkillZen AI - Application Factory"""
 import os
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, current_app, jsonify
 from flask_cors import CORS
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
@@ -37,12 +37,14 @@ def create_app(config_overrides=None):
     app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5MB max upload size
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+    app.config['ADMIN_EMAIL'] = os.getenv('ADMIN_EMAIL', 'admin@skillzen.com').strip().lower()
 
     if config_overrides:
         app.config.update(config_overrides)
 
     db.init_app(app)
     login_manager.init_app(app)
+    login_manager.login_view = None
     CORS(app, supports_credentials=True)
 
     from app.routes import (
@@ -67,16 +69,19 @@ def create_app(config_overrides=None):
         db.create_all()
         _ensure_schema_columns()
 
-        # Optional first-run admin setup for hosted environments. Keep the
-        # password in the host's secret environment variables, never in Git.
-        admin_username = os.getenv('ADMIN_USERNAME')
-        admin_password = os.getenv('ADMIN_PASSWORD')
-        if admin_username and admin_password:
+        if not app.config.get('TESTING'):
             from app.models import Admin
-            admin = Admin.query.filter_by(username=admin_username).first()
+            admin_email = app.config['ADMIN_EMAIL']
+            admin_password = os.getenv('ADMIN_PASSWORD', 'adminskillzen@123')
+            admin = Admin.query.filter(
+                (Admin.email == admin_email) | (Admin.username == admin_email)
+            ).first()
             if admin is None:
-                admin = Admin(username=admin_username)
+                admin = Admin(username=admin_email, email=admin_email)
                 db.session.add(admin)
+            else:
+                admin.username = admin_email
+                admin.email = admin_email
             admin.set_password(admin_password)
             db.session.commit()
 
@@ -86,4 +91,14 @@ def create_app(config_overrides=None):
 @login_manager.user_loader
 def load_user(user_id):
     from app.models import Admin
-    return db.session.get(Admin, int(user_id))
+    admin = db.session.get(Admin, int(user_id))
+    if not admin:
+        return None
+    allowed = (current_app.config.get('ADMIN_EMAIL') or 'admin@skillzen.com').strip().lower()
+    ident = (admin.email or admin.username or '').strip().lower()
+    return admin if ident == allowed else None
+
+
+@login_manager.unauthorized_handler
+def unauthorized():
+    return jsonify({'error': 'Admin authentication required'}), 401

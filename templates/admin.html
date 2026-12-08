@@ -72,35 +72,8 @@
 {% endblock %}
 
 {% block content %}
-<!-- Login View -->
-<div id="login-view" class="login-container">
-  <div class="login-card glass-card fade-in">
-    <div class="text-center mb-3">
-      <div style="width: 70px; height: 70px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1rem; color: #fff;">
-        <i class="fas fa-shield-alt"></i>
-      </div>
-      <h2>Admin Portal</h2>
-      <p>Sign in with placement administrator credentials</p>
-    </div>
-
-    <form id="login-form">
-      <div class="form-group">
-        <label class="form-label">Username</label>
-        <input type="text" id="username" class="form-input" placeholder="Admin" required>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Password</label>
-        <input type="password" id="password" class="form-input" placeholder="Enter password" required>
-      </div>
-      <button type="submit" class="btn btn-primary" style="width: 100%;">
-        <i class="fas fa-sign-in-alt"></i> Sign In
-      </button>
-    </form>
-  </div>
-</div>
-
-<!-- Dashboard View -->
-<div id="dashboard-view" class="admin-container hidden">
+<!-- Dashboard View (requires admin login via /login) -->
+<div id="dashboard-view" class="admin-container">
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
     <div>
       <h1 class="dashboard-title">Placement Admin Console</h1>
@@ -295,31 +268,21 @@ class AdminPanel {
   async init() {
     try {
       const auth = await window.api.checkAuth();
-      if (auth.authenticated) this.showDashboard(auth.admin);
-    } catch (_) {}
-    this.setupEventListeners();
+      if (!auth.authenticated) {
+        window.location.href = '/login?next=/admin';
+        return;
+      }
+      this.setupEventListeners();
+      await this.showDashboard(auth.admin);
+    } catch (_) {
+      window.location.href = '/login?next=/admin';
+    }
   }
 
   setupEventListeners() {
-    document.getElementById('login-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const res = await window.api.login(
-          document.getElementById('username').value.trim(),
-          document.getElementById('password').value
-        );
-        this.showDashboard(res.admin);
-        window.SkillZenUI.toast('Signed in as Admin', 'success');
-      } catch (err) {
-        window.SkillZenUI.toast(err.message || 'Invalid credentials', 'error');
-      }
-    });
-
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
       await window.api.logout();
-      document.getElementById('dashboard-view').classList.add('hidden');
-      document.getElementById('login-view').classList.remove('hidden');
-      window.SkillZenUI.toast('Logged out', 'info');
+      window.location.href = '/login';
     });
 
     document.getElementById('add-company-btn')?.addEventListener('click', () => this.showCompanyModal());
@@ -356,9 +319,7 @@ class AdminPanel {
   }
 
   async showDashboard(admin) {
-    document.getElementById('login-view').classList.add('hidden');
-    document.getElementById('dashboard-view').classList.remove('hidden');
-    document.getElementById('admin-username').textContent = admin.username;
+    document.getElementById('admin-username').textContent = admin.email || admin.username;
     await Promise.all([this.loadCompanies(), this.loadApplications('all')]);
   }
 
